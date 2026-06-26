@@ -1,0 +1,4569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BESS Analyzer Pro v2.7 — FV simplificado + SOC</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0e1a;
+  --bg2: #0f1525;
+  --bg3: #141b2d;
+  --panel: #1a2238;
+  --panel2: #1e2840;
+  --border: #2a3550;
+  --border2: #334168;
+  --accent: #00d4ff;
+  --accent2: #0099cc;
+  --green: #00e676;
+  --yellow: #ffd600;
+  --orange: #ff6d00;
+  --red: #ff1744;
+  --purple: #7c4dff;
+  --text: #e8eaf6;
+  --text2: #90a4ae;
+  --text3: #546e7a;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* HEADER */
+header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.logo-text { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0.5px; }
+.logo-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+.header-status {
+  display: flex; align-items: center; gap: 16px;
+}
+.status-chip {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+}
+.status-chip.ok { border-color: var(--green); color: var(--green); }
+.status-chip.warn { border-color: var(--yellow); color: var(--yellow); }
+
+/* TABS */
+.tabs {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+}
+.tab {
+  padding: 14px 20px;
+  font-size: 12px;
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text3);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  letter-spacing: 0.3px;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.tab:hover { color: var(--text2); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* LAYOUT */
+.main { padding: 20px 24px; max-width: 1600px; margin: 0 auto; }
+.page { display: none; }
+.page.active { display: block; }
+/* During chart rendering: make all pages temporarily block but invisible */
+.page.rendering { display: block; visibility: hidden; position: absolute; pointer-events: none; }
+
+/* GRID */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.col-span-2 { grid-column: span 2; }
+.col-span-3 { grid-column: span 3; }
+.col-span-4 { grid-column: span 4; }
+
+/* PANEL */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel2);
+}
+.panel-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.panel-body { padding: 16px; }
+
+/* KPI CARDS */
+.kpi-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.kpi-card.green::before { background: var(--green); }
+.kpi-card.yellow::before { background: var(--yellow); }
+.kpi-card.orange::before { background: var(--orange); }
+.kpi-card.red::before { background: var(--red); }
+.kpi-card.purple::before { background: var(--purple); }
+.kpi-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+.kpi-value {
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+}
+.kpi-unit {
+  font-size: 12px;
+  color: var(--text3);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.kpi-sub {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 6px;
+  font-family: var(--mono);
+}
+
+/* FORMS */
+.form-group { margin-bottom: 12px; }
+.form-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.form-input, .form-select {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.form-input:focus, .form-select:focus { border-color: var(--accent); }
+.form-select option { background: var(--bg3); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+/* BUTTONS */
+.btn {
+  padding: 9px 18px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 0.3px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--bg);
+}
+.btn-primary:hover { background: #33ddff; }
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text2);
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-green { background: var(--green); color: var(--bg); }
+.btn-green:hover { opacity: 0.85; }
+.btn-orange { background: var(--orange); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: 11px; }
+.btn-block { width: 100%; justify-content: center; }
+
+/* UPLOAD ZONE */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: 8px;
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: var(--bg3);
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent);
+  background: rgba(0, 212, 255, 0.03);
+}
+.upload-icon { font-size: 40px; margin-bottom: 12px; }
+.upload-title {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.upload-sub { font-size: 12px; color: var(--text3); }
+
+/* TABLE */
+.data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.data-table th {
+  background: var(--bg3);
+  padding: 8px 12px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  color: var(--text2);
+}
+.data-table tr:hover td { background: var(--panel2); }
+.data-table .num { text-align: right; }
+.data-table .highlight { color: var(--accent); font-weight: 600; }
+.data-table .warn-cell { color: var(--yellow); }
+.data-table .alert-cell { color: var(--red); }
+
+/* CHART CONTAINER */
+.chart-wrap { position: relative; }
+.chart-wrap canvas { max-width: 100%; }
+
+/* PROGRESS */
+.progress-bar {
+  background: var(--bg3);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+/* ALERTS */
+.alert {
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: var(--mono);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+.alert-warn { background: rgba(255, 214, 0, 0.08); border: 1px solid rgba(255, 214, 0, 0.3); color: var(--yellow); }
+.alert-error { background: rgba(255, 23, 68, 0.08); border: 1px solid rgba(255, 23, 68, 0.3); color: var(--red); }
+.alert-info { background: rgba(0, 212, 255, 0.08); border: 1px solid rgba(0, 212, 255, 0.3); color: var(--accent); }
+.alert-ok { background: rgba(0, 230, 118, 0.08); border: 1px solid rgba(0, 230, 118, 0.3); color: var(--green); }
+
+/* BADGE */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.badge-ponta { background: rgba(255, 109, 0, 0.2); color: var(--orange); border: 1px solid rgba(255, 109, 0, 0.3); }
+.badge-fp { background: rgba(0, 212, 255, 0.1); color: var(--accent); border: 1px solid rgba(0, 212, 255, 0.2); }
+.badge-peak { background: rgba(255, 23, 68, 0.15); color: var(--red); border: 1px solid rgba(255, 23, 68, 0.3); }
+
+/* SECTION TITLE */
+.section-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text3);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+/* DIVIDER */
+.divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+/* FLEX UTILS */
+.flex { display: flex; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-gap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mt-8 { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mb-16 { margin-bottom: 16px; }
+
+/* LOADING OVERLAY */
+#loading-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10, 14, 26, 0.9);
+  z-index: 999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+}
+#loading-overlay.show { display: flex; }
+.loading-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-family: var(--mono); font-size: 13px; color: var(--text2); }
+
+/* HEATMAP */
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: 40px repeat(24, 1fr);
+  gap: 1px;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.hm-label { color: var(--text3); text-align: center; padding: 2px; }
+.hm-cell {
+  height: 16px;
+  border-radius: 1px;
+  cursor: pointer;
+  transition: opacity 0.1s;
+}
+.hm-cell:hover { opacity: 0.7; }
+
+/* TOOLTIP custom */
+.custom-tooltip {
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+/* SCENARIO CARD */
+.scenario-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  position: relative;
+}
+.scenario-card.recommended {
+  border-color: var(--green);
+}
+.scenario-card.recommended::after {
+  content: 'RECOMENDADO';
+  position: absolute;
+  top: -1px; right: 12px;
+  background: var(--green);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 0 0 4px 4px;
+  letter-spacing: 0.5px;
+}
+.scenario-name {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.scenario-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.scenario-row:last-child { border: none; }
+.scenario-row span:first-child { color: var(--text3); font-family: var(--mono); font-size: 11px; }
+.scenario-row span:last-child { color: var(--text); font-family: var(--mono); font-weight: 500; }
+
+/* RESPONSIVE */
+@media (max-width: 1024px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-5 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 768px) {
+  .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+  .col-span-2, .col-span-3, .col-span-4 { grid-column: span 1; }
+  .form-row, .form-row-3 { grid-template-columns: 1fr; }
+  header { padding: 0 12px; }
+  .main { padding: 12px; }
+}
+
+.no-data-msg {
+  text-align: center;
+  padding: 48px;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* Scrollable table wrapper */
+.table-scroll { overflow-x: auto; }
+
+/* Mini chart legend */
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+}
+
+/* Number input arrows styling */
+input[type=number]::-webkit-inner-spin-button { opacity: 0.3; }
+
+/* Collapsible section */
+.collapsible-header {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.collapsible-body { overflow: hidden; transition: max-height 0.3s ease; }
+.collapsible-body.collapsed { max-height: 0 !important; }
+
+/* Tag chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  gap: 4px;
+}
+/* MODAL OVERLAY */
+#modal-save, #modal-load { align-items: center; justify-content: center; }
+
+/* XLSX sheet panel highlight */
+#xlsx-sheet-panel .alert { cursor: default; }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loading-msg">Processando dados...</div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-text">BESS ANALYZER PRO v2.5</div>
+      <div class="logo-sub">Battery Energy Storage System — Análise Técnica</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <div id="topbar-user" style="display:flex;align-items:center;margin-right:10px;"></div>
+    <div class="status-chip" id="status-data">SEM DADOS</div>
+    <div class="status-chip" id="status-records">0 reg.</div>
+    <button class="btn btn-ghost btn-sm" onclick="showSaveModal()">💾 Salvar</button>
+    <button class="btn btn-ghost btn-sm" onclick="showLoadModal()">📂 Carregar</button>
+    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('json-import-input').click()">📥 Importar JSON</button>
+    <button class="btn btn-ghost btn-sm" onclick="exportAnalysisJSON()">⬇ JSON</button>
+    <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
+    <button class="btn btn-ghost btn-sm" onclick="exportPDF()">⬇ PDF</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="tab active" onclick="showPage('upload')">📁 Importação</div>
+  <div class="tab" onclick="showPage('params')">⚙️ Parâmetros</div>
+  <div class="tab" onclick="showPage('overview')">📊 Visão Geral</div>
+  <div class="tab" onclick="showPage('curva')">📈 Curva de Carga</div>
+  <div class="tab" onclick="showPage('peakshaving')">⚡ Peak Shaving</div>
+  <div class="tab" onclick="showPage('loadshift')">🔄 Load Shifting</div>
+  <div class="tab" onclick="showPage('bess')">🔋 Dimensionamento BESS</div>
+  <div class="tab" onclick="showPage('cenarios')">🎯 Cenários</div>
+</nav>
+
+<div class="main">
+
+<!-- ========== PAGE: UPLOAD ========== -->
+<div class="page active" id="page-upload">
+  <div class="grid-2" style="margin-bottom:16px">
+    <div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Importar Memória de Massa</span></div>
+        <div class="panel-body">
+          <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+            <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
+            <div class="upload-icon">📂</div>
+            <div class="upload-title">Clique ou arraste o arquivo aqui</div>
+            <div class="upload-sub">Formatos aceitos: CSV, XLSX, XLS</div>
+            <div class="upload-sub mt-8">Estrutura esperada: Data/Hora | Potência (kW)</div>
+          </div>
+
+          <div class="mt-16">
+            <div class="section-title">Configuração de Colunas</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Coluna Data/Hora — override (ex: B ou 1)</label>
+                <input class="form-input" id="col-datetime" type="text" placeholder="Auto-detectar" value="">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Coluna kW — override (ex: C ou 2)</label>
+                <input class="form-input" id="col-power" type="text" placeholder="Auto-detectar" value="">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Separador CSV</label>
+                <select class="form-select" id="csv-sep">
+                  <option value="auto">Auto-detectar</option>
+                  <option value=",">Vírgula (,)</option>
+                  <option value=";">Ponto e vírgula (;)</option>
+                  <option value="\t">Tab</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Decimal</label>
+                <select class="form-select" id="csv-decimal">
+                  <option value="auto">Auto-detectar</option>
+                  <option value=".">Ponto (.)</option>
+                  <option value=",">Vírgula (,)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- XLSX Sheet Selector (hidden until XLSX loaded) -->
+            <div id="xlsx-sheet-panel" style="display:none;margin-bottom:12px">
+              <div class="alert alert-info" style="margin-bottom:8px">
+                📋 <strong>Planilha XLSX detectada.</strong> Selecione a aba correta:
+              </div>
+              <div class="form-group">
+                <label class="form-label">Aba da Planilha</label>
+                <select class="form-select" id="xlsx-sheet-select"></select>
+              </div>
+              <div id="xlsx-sheet-info" style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:4px"></div>
+              <button class="btn btn-primary btn-sm mt-8" onclick="confirmXLSXSheet()">✔ Usar esta aba</button>
+            </div>
+
+            <button class="btn btn-primary btn-block" onclick="document.getElementById('file-input').click()">
+              📂 Selecionar Arquivo
+            </button>
+          </div>
+
+          <div class="mt-16">
+            <div class="section-title">Ou usar dados de exemplo</div>
+            <button class="btn btn-ghost btn-block" onclick="loadSampleData()">🧪 Carregar Dados de Demonstração</button>
+          </div>
+
+          <div class="mt-16">
+            <div class="section-title">Importar análise salva</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost" style="flex:1" onclick="document.getElementById('json-import-input').click()">📥 Importar JSON</button>
+              <input type="file" id="json-import-input" accept=".json" style="display:none" onchange="importAnalysisJSON(event)">
+              <button class="btn btn-ghost" style="flex:1" onclick="showLoadModal()">📂 Carregar Salvo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-header"><span class="panel-title">Status da Importação</span></div>
+        <div class="panel-body" id="import-status">
+          <div class="no-data-msg">Nenhum arquivo importado</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Preview dos Dados</span>
+          <span class="text-xs" id="preview-count" style="font-family:var(--mono);font-size:11px;color:var(--text3)"></span>
+        </div>
+        <div class="panel-body">
+          <div class="table-scroll">
+            <table class="data-table" id="preview-table">
+              <thead><tr><th>Data/Hora</th><th>kW</th><th>kWh</th><th>Período</th></tr></thead>
+              <tbody id="preview-body">
+                <tr><td colspan="4" style="text-align:center;color:var(--text3);padding:24px">Importe um arquivo para visualizar</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="alerts-container"></div>
+</div>
+
+<!-- ========== PAGE: PARAMS ========== -->
+<div class="page" id="page-params">
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Tarifas e Contrato</span></div>
+      <div class="panel-body">
+        <div class="form-group">
+          <label class="form-label">Demanda Contratada (kW)</label>
+          <input class="form-input" id="p-demanda-contratada" type="number" value="200" min="0" placeholder="ex: 200" oninput="syncShavingFromDemanda()">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Tarifa Ponta (R$/kWh)</label>
+            <input class="form-input" id="p-tarifa-ponta" type="number" value="1.20" step="0.01">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tarifa Fora Ponta (R$/kWh)</label>
+            <input class="form-input" id="p-tarifa-fp" type="number" value="0.65" step="0.01">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tarifa de Demanda (R$/kW/mês)</label>
+          <input class="form-input" id="p-tarifa-demanda" type="number" value="28.00" step="0.50">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tarifa de Ultrapassagem (R$/kW) — opcional</label>
+          <input class="form-input" id="p-tarifa-ultra" type="number" value="0" step="0.50" placeholder="0 = não aplicável">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Limite Alvo para Peak Shaving (kW)</label>
+          <input class="form-input" id="p-limite-shaving" type="number" value="200" min="0" placeholder="ex: 200 kW" oninput="validateShavingLimit()">
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">
+            Potência máxima que a rede deve enxergar após atuação do BESS. Sugerido = demanda contratada.
+          </small>
+          <div id="shaving-alert" style="margin-top:6px;display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Horário de Ponta</span></div>
+      <div class="panel-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Início da Ponta</label>
+            <input class="form-input" id="p-ponta-ini" type="time" value="18:00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fim da Ponta</label>
+            <input class="form-input" id="p-ponta-fim" type="time" value="21:00">
+          </div>
+        </div>
+        <div class="alert alert-info mt-8">
+          ℹ️ Ponta atual: <strong id="ponta-display">18h às 21h</strong> (3h/dia)
+        </div>
+
+        <hr class="divider">
+        <div class="section-title">Filtros de Dias</div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-excluir-sabados" style="accent-color:var(--accent)">
+            Excluir Sábados
+          </label>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-excluir-domingos" checked style="accent-color:var(--accent)">
+            Excluir Domingos
+          </label>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-excluir-feriados" style="accent-color:var(--accent)">
+            Excluir Feriados (lista abaixo)
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Lista de Feriados (dd/mm/aaaa, um por linha)</label>
+          <textarea class="form-input" id="p-feriados" rows="4" style="resize:vertical" placeholder="01/01/2024&#10;21/04/2024&#10;07/09/2024"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Parâmetros da Bateria (BESS)</span></div>
+      <div class="panel-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">DoD — Depth of Discharge (%)</label>
+            <input class="form-input" id="p-dod" type="number" value="90" min="1" max="100" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SoH — State of Health (%)</label>
+            <input class="form-input" id="p-soh" type="number" value="90" min="1" max="100" step="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Eficiência de Carga (%)</label>
+            <input class="form-input" id="p-eff-carga" type="number" value="96" min="1" max="100" step="0.5">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Eficiência de Descarga (%)</label>
+            <input class="form-input" id="p-eff-descarga" type="number" value="96" min="1" max="100" step="0.5">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Eficiência Global (Round-trip) — ou calcular automaticamente</label>
+          <input class="form-input" id="p-eff-global" type="number" value="92" min="1" max="100" step="0.5" placeholder="ex: 92 (ou deixe 0 para usar carga×descarga)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fração de Cobertura da Ponta (%)</label>
+          <input class="form-input" id="p-cobertura-ponta" type="number" value="100" min="1" max="100">
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">100% = cobrir toda a energia de ponta</small>
+        </div>
+
+        <hr class="divider">
+        <div class="section-title">Back-up operacional — opcional</div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-backup-ativo" style="accent-color:var(--accent)">
+            Considerar back-up como critério técnico adicional
+          </label>
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Não entra no estudo financeiro. Apenas verifica se o BESS também atende autonomia/potência crítica.</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Potência crítica de back-up (kW)</label>
+            <input class="form-input" id="p-backup-kw" type="number" value="0" min="0" step="1" placeholder="ex: 100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duração desejada (h)</label>
+            <input class="form-input" id="p-backup-horas" type="number" value="0" min="0" step="0.25" placeholder="ex: 2">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Margem de energia para back-up (%)</label>
+          <input class="form-input" id="p-backup-margem" type="number" value="10" min="0" max="100" step="1">
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Aplicada somente à energia útil de autonomia. PCS = potência crítica informada.</small>
+        </div>
+
+        <hr class="divider">
+        <div class="section-title">Simulação Operacional — SOC</div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-sim-op-ativa" checked style="accent-color:var(--accent)">
+            Simular despacho operacional do BESS em base 15 minutos
+          </label>
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Valida SOC, recarga, demanda pós-BESS e energia efetivamente deslocada. Quando ativada, gera também um BESS recomendado validado por SOC.</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">SOC inicial (%)</label>
+            <input class="form-input" id="p-soc-inicial" type="number" value="100" min="0" max="100" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SOC mínimo técnico (%)</label>
+            <input class="form-input" id="p-soc-min" type="number" value="10" min="0" max="100" step="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">SOC máximo operacional (%)</label>
+            <input class="form-input" id="p-soc-max" type="number" value="100" min="1" max="100" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SOC alvo antes da ponta (%)</label>
+            <input class="form-input" id="p-soc-alvo" type="number" value="95" min="1" max="100" step="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">PCS carga máx. (kW)</label>
+            <input class="form-input" id="p-pcs-carga-max" type="number" value="0" min="0" step="1" placeholder="0 = usar PCS recomendado">
+          </div>
+          <div class="form-group">
+            <label class="form-label">PCS descarga máx. (kW)</label>
+            <input class="form-input" id="p-pcs-descarga-max" type="number" value="0" min="0" step="1" placeholder="0 = usar PCS recomendado">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Início carga rede</label>
+            <input class="form-input" id="p-carga-rede-ini" type="time" value="00:00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fim carga rede</label>
+            <input class="form-input" id="p-carga-rede-fim" type="time" value="17:30">
+          </div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-carga-rede-ativa" checked style="accent-color:var(--accent)">
+            Permitir recarga pela rede fora da ponta/janela definida
+          </label>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-carga-fv-ativa" checked style="accent-color:var(--accent)">
+            Permitir recarga por excedente FV
+          </label>
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Quando houver geração FV estimada/importada, o excedente FV carrega a bateria antes da rede.</small>
+        </div>
+
+        <hr class="divider">
+        <div class="section-title">Geração Fotovoltaica — Estimativa Simplificada</div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-fv-estimado-ativo" style="accent-color:var(--accent)">
+            Considerar geração FV estimada no despacho
+          </label>
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Modelo simplificado: kWp × HSP × eficiência, distribuído ao longo do dia por perfil senoidal/triangular.</small>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Potência FV instalada (kWp)</label>
+            <input class="form-input" id="p-fv-kwp" type="number" value="0" min="0" step="0.1" placeholder="ex: 300">
+          </div>
+          <div class="form-group">
+            <label class="form-label">HSP / índice solarimétrico (h/dia)</label>
+            <input class="form-input" id="p-fv-hsp" type="number" value="5" min="0" step="0.1" placeholder="ex: 5,0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Eficiência FV / PR (%)</label>
+            <input class="form-input" id="p-fv-eff" type="number" value="80" min="1" max="100" step="1" placeholder="ex: 80">
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Início geração FV</label>
+            <input class="form-input" id="p-fv-ini" type="time" value="06:00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fim geração FV</label>
+            <input class="form-input" id="p-fv-fim" type="time" value="18:00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Perfil diário</label>
+            <select class="form-select" id="p-fv-perfil">
+              <option value="senoidal">Senoidal — recomendado</option>
+              <option value="triangular">Triangular simples</option>
+              <option value="uniforme">Uniforme — conservador</option>
+            </select>
+          </div>
+        </div>
+        <div class="alert alert-info mt-8">
+          Fórmula diária: <strong>Geração FV = kWp × HSP × eficiência</strong>. A geração instantânea é estimada apenas para simular excedente FV e recarga da bateria.
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2)">
+            <input type="checkbox" id="p-reservar-backup" style="accent-color:var(--accent)">
+            Reservar energia de back-up dentro do SOC mínimo operacional
+          </label>
+          <small style="color:var(--text3);font-size:10px;font-family:var(--mono)">Quando habilitado, o despacho não usa a energia reservada para backup.</small>
+        </div>
+
+        <hr class="divider">
+        <div class="form-group">
+          <label class="form-label">CAPEX Referência (R$/kWh) — opcional</label>
+          <input class="form-input" id="p-capex" type="number" value="1200" min="0" step="50" placeholder="ex: 1200">
+        </div>
+        <div class="form-group">
+          <label class="form-label">OPEX Anual (% do CAPEX) — opcional</label>
+          <input class="form-input" id="p-opex" type="number" value="2" min="0" step="0.5" placeholder="ex: 2%">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-16" style="display:flex;gap:12px;justify-content:flex-end">
+    <button class="btn btn-ghost" onclick="resetParams()">↺ Restaurar Padrões</button>
+    <button class="btn btn-primary" onclick="runAllAnalysis()">▶ Executar Análise Completa</button>
+  </div>
+</div>
+
+<!-- ========== PAGE: OVERVIEW ========== -->
+<div class="page" id="page-overview">
+  <div id="overview-no-data" class="no-data-msg">Importe dados e execute a análise para visualizar</div>
+  <div id="overview-content" style="display:none">
+    <div class="grid-5 mb-16" id="kpi-row-1"></div>
+    <div class="grid-4 mb-16" id="kpi-row-2"></div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Distribuição de Energia</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:220px">
+            <canvas id="chart-dist-energia"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Energia por Mês (kWh)</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:220px">
+            <canvas id="chart-energia-mes"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel col-span-2">
+        <div class="panel-header"><span class="panel-title">Alertas Técnicos</span></div>
+        <div class="panel-body" id="alertas-tecnicos"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAGE: CURVA ========== -->
+<div class="page" id="page-curva">
+  <div id="curva-no-data" class="no-data-msg">Importe dados e execute a análise</div>
+  <div id="curva-content" style="display:none">
+    <div class="panel mb-16">
+      <div class="panel-header">
+        <span class="panel-title">Curva de Carga Anual (kW)</span>
+        <div class="flex-gap">
+          <select class="form-select" id="curva-filter" style="width:auto;font-size:11px;padding:4px 8px" onchange="updateCurvaAnual()">
+            <option value="all">Todos os dias</option>
+            <option value="weekday">Dias úteis</option>
+            <option value="weekend">Fins de semana</option>
+          </select>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap" style="height:280px">
+          <canvas id="chart-curva-anual"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Curva Média Diária por Hora</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="chart-curva-diaria"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Histograma de Carga</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="chart-histograma"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Curva de Duração de Carga (LDC)</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="chart-ldc"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Mapa de Calor — Hora × Dia da Semana</span></div>
+        <div class="panel-body" id="heatmap-container" style="overflow-x:auto"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAGE: PEAK SHAVING ========== -->
+<div class="page" id="page-peakshaving">
+  <div id="ps-no-data" class="no-data-msg">Importe dados e execute a análise</div>
+  <div id="ps-content" style="display:none">
+    <div class="alert alert-info mb-16">
+      ⚡ Análise de Peak Shaving utiliza <strong>base de 15 minutos</strong> para garantir precisão na identificação de picos reais
+    </div>
+
+    <div class="grid-5 mb-16" id="ps-kpis"></div>
+
+    <div class="grid-2 mb-16">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Demanda 15min com Limite de Shaving</span>
+          <span id="ps-limite-badge" class="badge badge-peak">Limite: --- kW</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:260px">
+            <canvas id="chart-ps-linha"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Excedente de Demanda por Intervalo</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:260px">
+            <canvas id="chart-ps-excedente"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb-16">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Top 20 Piores Picos (base 15min)</span></div>
+        <div class="panel-body">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Data/Hora</th><th class="num">kW Medido</th><th class="num">Excedente (kW)</th><th class="num">kWh Acum.</th></tr></thead>
+              <tbody id="ps-top-picos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Piores Dias de Shaving</span></div>
+        <div class="panel-body">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Data</th><th class="num">Pico (kW)</th><th class="num">Excedente Total</th><th class="num">Eventos</th></tr></thead>
+              <tbody id="ps-piores-dias"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Análise de PCS — Power Conversion System</span></div>
+      <div class="panel-body">
+        <div class="grid-4" id="ps-pcs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAGE: LOAD SHIFTING ========== -->
+<div class="page" id="page-loadshift">
+  <div id="ls-no-data" class="no-data-msg">Importe dados e execute a análise</div>
+  <div id="ls-content" style="display:none">
+    <div class="alert alert-info mb-16">
+      🔄 Análise de Load Shifting utiliza <strong>base horária</strong> — média dos 4 intervalos de 15min
+    </div>
+
+    <div class="grid-4 mb-16" id="ls-kpis"></div>
+
+    <div class="grid-2 mb-16">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Energia Diária na Ponta (kWh/dia)</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="chart-ls-diario"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Perfil Médio Ponta vs Fora Ponta</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="chart-ls-perfil"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Top 20 Piores Dias de Energia na Ponta</span></div>
+        <div class="panel-body">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Data</th><th class="num">kWh Ponta</th><th class="num">R$ Ponta</th><th>Dia Semana</th></tr></thead>
+              <tbody id="ls-piores-dias"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Análise Mensal de Ponta</span></div>
+        <div class="panel-body">
+          <div class="chart-wrap" style="height:260px">
+            <canvas id="chart-ls-mensal"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAGE: BESS ========== -->
+<div class="page" id="page-bess">
+  <div id="bess-no-data" class="no-data-msg">Importe dados e execute a análise</div>
+  <div id="bess-content" style="display:none">
+    <div class="grid-2 mb-16">
+      <div class="panel">
+        <div class="panel-header" style="background:rgba(0,230,118,0.05);border-bottom-color:var(--green)">
+          <span class="panel-title" style="color:var(--green)">🔋 BESS para Arbitragem (Load Shifting)</span>
+        </div>
+        <div class="panel-body" id="bess-arbitragem"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header" style="background:rgba(255,109,0,0.05);border-bottom-color:var(--orange)">
+          <span class="panel-title" style="color:var(--orange)">⚡ BESS para Peak Shaving</span>
+        </div>
+        <div class="panel-body" id="bess-shaving"></div>
+      </div>
+    </div>
+
+    <div class="panel mb-16">
+      <div class="panel-header"><span class="panel-title">Comparativo de Dimensionamentos</span></div>
+      <div class="panel-body">
+        <div class="chart-wrap" style="height:260px">
+          <canvas id="chart-bess-comp"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Estimativa Financeira (baseada em CAPEX informado)</span></div>
+      <div class="panel-body" id="bess-financeiro"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== PAGE: CENARIOS ========== -->
+<div class="page" id="page-cenarios">
+  <div id="cen-no-data" class="no-data-msg">Importe dados e execute a análise</div>
+  <div id="cen-content" style="display:none">
+    <div class="alert alert-info mb-16">
+      🎯 Comparativo de estratégias com base nos parâmetros configurados. Ajuste os parâmetros e re-execute para atualizar.
+    </div>
+    <div class="grid-4 mb-16" id="cenarios-grid"></div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Comparativo de Economia Anual Estimada (R$)</span></div>
+      <div class="panel-body">
+        <div class="chart-wrap" style="height:260px">
+          <canvas id="chart-cenarios"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- ========== MODAL: SAVE ANALYSIS ========== -->
+<div id="modal-save" style="display:none;position:fixed;inset:0;background:rgba(10,14,26,0.85);z-index:200;align-items:center;justify-content:center">
+  <div style="background:var(--panel);border:1px solid var(--border2);border-radius:10px;padding:24px;width:420px;max-width:95vw">
+    <div style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px">Salvar Analise</div>
+    <div style="background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.2);border-radius:4px;padding:8px 10px;margin-bottom:12px;font-family:var(--mono);font-size:10px;color:var(--text3);line-height:1.5">
+      <strong style="color:var(--accent)">Salvar</strong> = grava no navegador (localStorage).<br>
+      Para baixar arquivo use <strong style="color:var(--accent)">Exportar JSON</strong> no cabecalho.
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nome do Estudo</label>
+      <input class="form-input" id="save-study-name" type="text" placeholder="Ex: Cliente ABC — Jan/2024" value="">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Observações (opcional)</label>
+      <textarea class="form-input" id="save-study-notes" rows="2" placeholder="Notas sobre este estudo..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-primary" style="flex:1" onclick="confirmSave()">💾 Salvar</button>
+      <button class="btn btn-ghost" style="flex:1" onclick="closeModal('modal-save')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: LOAD ANALYSIS ========== -->
+<div id="modal-load" style="display:none;position:fixed;inset:0;background:rgba(10,14,26,0.85);z-index:200;align-items:center;justify-content:center">
+  <div style="background:var(--panel);border:1px solid var(--border2);border-radius:10px;padding:24px;width:560px;max-width:95vw;max-height:80vh;overflow-y:auto">
+    <div style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--accent);margin-bottom:16px">📂 Análises Salvas</div>
+    <div id="saved-list"></div>
+    <div style="margin-top:16px">
+      <button class="btn btn-ghost btn-block" onclick="closeModal('modal-load')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Canvas oculto para renderização do Mapa de Calor no PDF -->
+<canvas id="heatmap-canvas-pdf" style="display:none;position:absolute;left:-9999px;top:-9999px"></canvas>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let rawData15 = [];      // base 15 min
+let rawDataHour = [];    // base horária
+let analysisResults = {};
+let charts = {};
+let _xlsxPendingBuffer = null;
+let _xlsxPendingWorkbook = null;
+let _xlsxPendingFilename = '';
+
+// ============================================================
+// PARAMS HELPERS
+// ============================================================
+function getParams() {
+  const pontaIni = document.getElementById('p-ponta-ini').value || '18:00';
+  const pontaFim = document.getElementById('p-ponta-fim').value || '21:00';
+  const effGlobal = parseFloat(document.getElementById('p-eff-global').value) || 0;
+  const effCargaRaw = parseFloat(document.getElementById('p-eff-carga').value);
+  const effDescargaRaw = parseFloat(document.getElementById('p-eff-descarga').value);
+  const effCarga = Number.isFinite(effCargaRaw) && effCargaRaw > 0 ? effCargaRaw / 100 : 0.96;
+  const effDescarga = Number.isFinite(effDescargaRaw) && effDescargaRaw > 0 ? effDescargaRaw / 100 : 0.96;
+  const effUsada = effGlobal > 0 ? effGlobal / 100 : effCarga * effDescarga;
+  return {
+    demandaContratada: parseFloat(document.getElementById('p-demanda-contratada').value) || 200,
+    limiteShaving: parseFloat(document.getElementById('p-limite-shaving').value) || 200,
+    tarifaPonta: parseFloat(document.getElementById('p-tarifa-ponta').value) || 1.20,
+    tarifaFP: parseFloat(document.getElementById('p-tarifa-fp').value) || 0.65,
+    tarifaDemanda: parseFloat(document.getElementById('p-tarifa-demanda').value) || 28,
+    tarifaUltra: parseFloat(document.getElementById('p-tarifa-ultra').value) || 0,
+    pontaIni, pontaFim,
+    pontaIniMin: timeToMinutes(pontaIni),
+    pontaFimMin: timeToMinutes(pontaFim),
+    excluirSabados: document.getElementById('p-excluir-sabados').checked,
+    excluirDomingos: document.getElementById('p-excluir-domingos').checked,
+    excluirFeriados: document.getElementById('p-excluir-feriados').checked,
+    feriados: parseFeriados(),
+    dod: parseFloat(document.getElementById('p-dod').value) / 100,
+    soh: parseFloat(document.getElementById('p-soh').value) / 100,
+    effCarga, effDescarga,
+    effGlobal: effUsada,
+    coberturaPonta: parseFloat(document.getElementById('p-cobertura-ponta').value) / 100,
+    backupAtivo: document.getElementById('p-backup-ativo')?.checked || false,
+    backupKW: parseFloat(document.getElementById('p-backup-kw')?.value) || 0,
+    backupHoras: parseFloat(document.getElementById('p-backup-horas')?.value) || 0,
+    backupMargem: (parseFloat(document.getElementById('p-backup-margem')?.value) || 0) / 100,
+    simOpAtiva: document.getElementById('p-sim-op-ativa')?.checked ?? true,
+    cargaRedeAtiva: document.getElementById('p-carga-rede-ativa')?.checked ?? true,
+    cargaFVAtiva: document.getElementById('p-carga-fv-ativa')?.checked ?? true,
+    fvEstimadoAtivo: document.getElementById('p-fv-estimado-ativo')?.checked || false,
+    fvKwp: parseFloat(document.getElementById('p-fv-kwp')?.value) || 0,
+    fvHSP: parseFloat(document.getElementById('p-fv-hsp')?.value) || 0,
+    fvEff: (parseFloat(document.getElementById('p-fv-eff')?.value) || 0) / 100,
+    fvIni: document.getElementById('p-fv-ini')?.value || '06:00',
+    fvFim: document.getElementById('p-fv-fim')?.value || '18:00',
+    fvIniMin: timeToMinutes(document.getElementById('p-fv-ini')?.value || '06:00'),
+    fvFimMin: timeToMinutes(document.getElementById('p-fv-fim')?.value || '18:00'),
+    fvPerfil: document.getElementById('p-fv-perfil')?.value || 'senoidal',
+    reservarBackup: document.getElementById('p-reservar-backup')?.checked || false,
+    socInicial: (parseFloat(document.getElementById('p-soc-inicial')?.value) || 100) / 100,
+    socMin: (parseFloat(document.getElementById('p-soc-min')?.value) || 10) / 100,
+    socMax: (parseFloat(document.getElementById('p-soc-max')?.value) || 100) / 100,
+    socAlvo: (parseFloat(document.getElementById('p-soc-alvo')?.value) || 95) / 100,
+    pcsCargaMax: parseFloat(document.getElementById('p-pcs-carga-max')?.value) || 0,
+    pcsDescargaMax: parseFloat(document.getElementById('p-pcs-descarga-max')?.value) || 0,
+    cargaRedeIni: document.getElementById('p-carga-rede-ini')?.value || '00:00',
+    cargaRedeFim: document.getElementById('p-carga-rede-fim')?.value || '17:30',
+    cargaRedeIniMin: timeToMinutes(document.getElementById('p-carga-rede-ini')?.value || '00:00'),
+    cargaRedeFimMin: timeToMinutes(document.getElementById('p-carga-rede-fim')?.value || '17:30'),
+    capex: parseFloat(document.getElementById('p-capex').value) || 0,
+    opex: parseFloat(document.getElementById('p-opex').value) / 100 || 0,
+  };
+}
+
+function timeToMinutes(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + (m || 0);
+}
+
+function parseFeriados() {
+  const txt = document.getElementById('p-feriados').value;
+  if (!txt.trim()) return new Set();
+  const s = new Set();
+  txt.split('\n').forEach(line => {
+    const l = line.trim();
+    if (!l) return;
+    const parts = l.split('/');
+    if (parts.length === 3) {
+      const [d, m, y] = parts;
+      s.add(`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`);
+    }
+  });
+  return s;
+}
+
+function resetParams() {
+  document.getElementById('p-demanda-contratada').value = 200;
+  document.getElementById('p-limite-shaving').value = 200;
+  document.getElementById('p-tarifa-ponta').value = 1.20;
+  document.getElementById('p-tarifa-fp').value = 0.65;
+  document.getElementById('p-tarifa-demanda').value = 28.00;
+  document.getElementById('p-tarifa-ultra').value = 0;
+  document.getElementById('p-ponta-ini').value = '18:00';
+  document.getElementById('p-ponta-fim').value = '21:00';
+  document.getElementById('p-excluir-sabados').checked = false;
+  document.getElementById('p-excluir-domingos').checked = true;
+  document.getElementById('p-excluir-feriados').checked = false;
+  document.getElementById('p-dod').value = 90;
+  document.getElementById('p-soh').value = 90;
+  document.getElementById('p-eff-carga').value = 96;
+  document.getElementById('p-eff-descarga').value = 96;
+  document.getElementById('p-eff-global').value = 92;
+  document.getElementById('p-cobertura-ponta').value = 100;
+  if (document.getElementById('p-backup-ativo')) document.getElementById('p-backup-ativo').checked = false;
+  if (document.getElementById('p-backup-kw')) document.getElementById('p-backup-kw').value = 0;
+  if (document.getElementById('p-backup-horas')) document.getElementById('p-backup-horas').value = 0;
+  if (document.getElementById('p-backup-margem')) document.getElementById('p-backup-margem').value = 10;
+  if (document.getElementById('p-sim-op-ativa')) document.getElementById('p-sim-op-ativa').checked = true;
+  if (document.getElementById('p-carga-rede-ativa')) document.getElementById('p-carga-rede-ativa').checked = true;
+  if (document.getElementById('p-carga-fv-ativa')) document.getElementById('p-carga-fv-ativa').checked = true;
+  if (document.getElementById('p-fv-estimado-ativo')) document.getElementById('p-fv-estimado-ativo').checked = false;
+  if (document.getElementById('p-fv-kwp')) document.getElementById('p-fv-kwp').value = 0;
+  if (document.getElementById('p-fv-hsp')) document.getElementById('p-fv-hsp').value = 5;
+  if (document.getElementById('p-fv-eff')) document.getElementById('p-fv-eff').value = 80;
+  if (document.getElementById('p-fv-ini')) document.getElementById('p-fv-ini').value = '06:00';
+  if (document.getElementById('p-fv-fim')) document.getElementById('p-fv-fim').value = '18:00';
+  if (document.getElementById('p-fv-perfil')) document.getElementById('p-fv-perfil').value = 'senoidal';
+  if (document.getElementById('p-reservar-backup')) document.getElementById('p-reservar-backup').checked = false;
+  if (document.getElementById('p-soc-inicial')) document.getElementById('p-soc-inicial').value = 100;
+  if (document.getElementById('p-soc-min')) document.getElementById('p-soc-min').value = 10;
+  if (document.getElementById('p-soc-max')) document.getElementById('p-soc-max').value = 100;
+  if (document.getElementById('p-soc-alvo')) document.getElementById('p-soc-alvo').value = 95;
+  if (document.getElementById('p-pcs-carga-max')) document.getElementById('p-pcs-carga-max').value = 0;
+  if (document.getElementById('p-pcs-descarga-max')) document.getElementById('p-pcs-descarga-max').value = 0;
+  if (document.getElementById('p-carga-rede-ini')) document.getElementById('p-carga-rede-ini').value = '00:00';
+  if (document.getElementById('p-carga-rede-fim')) document.getElementById('p-carga-rede-fim').value = '17:30';
+  document.getElementById('p-capex').value = 1200;
+  document.getElementById('p-opex').value = 2;
+}
+
+// live update display
+document.addEventListener('DOMContentLoaded', () => {
+  const updatePontaDisplay = () => {
+    const ini = document.getElementById('p-ponta-ini').value;
+    const fim = document.getElementById('p-ponta-fim').value;
+    document.getElementById('ponta-display').textContent = `${ini} às ${fim}`;
+  };
+  document.getElementById('p-ponta-ini').addEventListener('change', updatePontaDisplay);
+  document.getElementById('p-ponta-fim').addEventListener('change', updatePontaDisplay);
+  
+  // init shaving sync: set shaving = demanda on first load
+  const dem = parseFloat(document.getElementById('p-demanda-contratada').value) || 200;
+  document.getElementById('p-limite-shaving').value = dem;
+  _lastDemandaSynced = dem;
+  validateShavingLimit();
+  
+  setupDropzone();
+});
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const tabs = document.querySelectorAll('.tab');
+  const map = { upload:0, params:1, overview:2, curva:3, peakshaving:4, loadshift:5, bess:6, cenarios:7 };
+  if (tabs[map[name]]) tabs[map[name]].classList.add('active');
+}
+
+// ============================================================
+// FILE UPLOAD
+// ============================================================
+function setupDropzone() {
+  const zone = document.getElementById('upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFileUpload({ target: { files: e.dataTransfer.files } });
+  });
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  // reset input so same file can be re-selected
+  event.target.value = '';
+  showLoading('Lendo arquivo...');
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      if (ext === 'csv') {
+        const data = parseCSV(e.target.result);
+        processImportedData(data, file.name);
+      } else {
+        // XLSX: show sheet selector
+        hideLoading();
+        const buffer = e.target.result;
+        const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+        const names = workbook.SheetNames;
+        _xlsxPendingBuffer = buffer;
+        _xlsxPendingWorkbook = workbook;
+        _xlsxPendingFilename = file.name;
+        showXLSXSheetSelector(names);
+      }
+    } catch (err) {
+      hideLoading();
+      showImportError('Erro ao processar arquivo: ' + err.message);
+    }
+  };
+  if (ext === 'csv') reader.readAsText(file, 'UTF-8');
+  else reader.readAsArrayBuffer(file);
+}
+
+function parseCSV(text) {
+  const sep = detectSeparator(text);
+  const dec = detectDecimal(text, sep);
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('Arquivo CSV vazio ou inválido');
+  const header = lines[0].split(sep).map(h => h.trim().replace(/^["']|["']$/g, ''));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCSVLine(lines[i], sep);
+    if (cols.length < 2) continue;
+    const row = {};
+    header.forEach((h, j) => { row[h] = cols[j] ? cols[j].trim().replace(/^["']|["']$/g, '') : ''; });
+    rows.push(row);
+  }
+  return { header, rows, decimal: dec };
+}
+
+function splitCSVLine(line, sep) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') { inQuotes = !inQuotes; continue; }
+    if (line[i] === sep && !inQuotes) { result.push(current); current = ''; continue; }
+    current += line[i];
+  }
+  result.push(current);
+  return result;
+}
+
+function detectSeparator(text) {
+  const sel = document.getElementById('csv-sep').value;
+  if (sel !== 'auto') return sel === '\\t' ? '\t' : sel;
+  const first = text.split('\n')[0];
+  const counts = { ',': 0, ';': 0, '\t': 0 };
+  for (const c of first) if (counts[c] !== undefined) counts[c]++;
+  return Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+}
+
+function detectDecimal(text, sep) {
+  const sel = document.getElementById('csv-decimal').value;
+  if (sel !== 'auto') return sel;
+  const lines = text.split('\n').slice(1, 10);
+  let commaCount = 0, dotCount = 0;
+  lines.forEach(l => {
+    const cols = l.split(sep);
+    cols.forEach(c => {
+      if (/\d,\d/.test(c)) commaCount++;
+      if (/\d\.\d/.test(c)) dotCount++;
+    });
+  });
+  return commaCount > dotCount ? ',' : '.';
+}
+
+// ============================================================
+// XLSX SHEET DETECTION & SELECTION
+// ============================================================
+const PREFERRED_SHEETS = ['1.d_brutos','d_brutos','brutos','memória','memoria','massa',
+  'medição','medicao','dados','data','sheet1','planilha1'];
+
+function detectBestSheet(sheetNames) {
+  const lower = sheetNames.map(n => n.toLowerCase());
+  for (const pref of PREFERRED_SHEETS) {
+    const idx = lower.findIndex(n => n.includes(pref));
+    if (idx !== -1) return sheetNames[idx];
+  }
+  return sheetNames[0];
+}
+
+// ── parseKW: parse a cell value to a kW number ────────────────────────────────
+function parseKW(value) {
+  if (value === null || value === undefined || value === '') return NaN;
+  if (typeof value === 'number') return value;
+  let s = String(value).trim();
+  s = s.replace(/[^\d,.\-]/g, '');
+  if (!s || s === '-') return NaN;
+  if (s.includes(',')) {
+    // BR decimal: 1.234,56 → remove dots, replace comma
+    s = s.replace(/\./g, '').replace(',', '.');
+    return parseFloat(s);
+  }
+  // Check multiple dots = thousand separator: 1.234.567 → remove all dots
+  const dotCount = (s.match(/\./g) || []).length;
+  if (dotCount > 1) s = s.replace(/\./g, '');
+  return parseFloat(s);
+}
+
+// ── isDateCandidate: decide if a cell value looks like a date/datetime ─────────
+function isDateCandidate(v) {
+  if (v == null || v === '') return false;
+  if (v instanceof Date) return !isNaN(v.getTime());
+  if (typeof v === 'number') {
+    // Excel serial: plausible range 2000-01-01 (36526) to 2100-01-01 (73051)
+    // Include time fraction: e.g. 44927.75 (2023-01-01 18:00)
+    return v >= 36526 && v < 73051;
+  }
+  if (typeof v === 'string') {
+    const s = v.trim();
+    return /^\d{4}[-\/]\d{2}[-\/]\d{2}/.test(s) ||     // yyyy-mm-dd...
+           /^\d{2}[-\/]\d{2}[-\/]\d{4}/.test(s) ||      // dd/mm/yyyy...
+           /^\d{2}[-\/]\d{2}[-\/]\d{2,4}\s+\d{2}:\d{2}/.test(s); // dd/mm/yy HH:mm
+  }
+  return false;
+}
+
+// ── detectDataColumnsFromMatrix: scan raw matrix to find startRow, dtCol, kwCol ─
+function detectDataColumnsFromMatrix(matrix) {
+  const SCAN_ROWS = Math.min(50, matrix.length);
+  const SCAN_COLS = Math.min(20, Math.max(...matrix.slice(0,SCAN_ROWS).map(r => r ? r.length : 0)));
+
+  // For each column collect how many cells pass each test in first SCAN_ROWS rows
+  const dtScore  = new Array(SCAN_COLS).fill(0); // date-like values
+  const kwScore  = new Array(SCAN_COLS).fill(0); // kW-like numeric values (0–9999)
+  const nonNull  = new Array(SCAN_COLS).fill(0); // any non-null values
+  const firstDataRow = new Array(SCAN_COLS).fill(-1); // first row with valid data
+
+  for (let r = 0; r < SCAN_ROWS; r++) {
+    const row = matrix[r];
+    if (!row) continue;
+    for (let c = 0; c < SCAN_COLS; c++) {
+      const v = row[c];
+      if (v == null || v === '') continue;
+      nonNull[c]++;
+      if (isDateCandidate(v)) {
+        dtScore[c]++;
+        if (firstDataRow[c] === -1) firstDataRow[c] = r;
+      }
+      const kw = parseKW(v);
+      if (!isNaN(kw) && kw >= 0 && kw <= 9999) {
+        kwScore[c]++;
+      }
+    }
+  }
+
+  // Best dtCol = column with most date-like cells (min 2 hits)
+  let dtCol = -1, bestDt = 1;
+  for (let c = 0; c < SCAN_COLS; c++) {
+    if (dtScore[c] > bestDt) { bestDt = dtScore[c]; dtCol = c; }
+  }
+
+  // Best kwCol = column with most kW-like numbers AND not the same as dtCol
+  // Bias: kW columns usually have more pure-numeric cells than date columns
+  let kwCol = -1, bestKw = 1;
+  for (let c = 0; c < SCAN_COLS; c++) {
+    if (c === dtCol) continue;
+    // Exclude columns that also score high on dates (avoid choosing a date col as kW)
+    if (dtScore[c] > 0 && dtScore[c] >= kwScore[c]) continue;
+    if (kwScore[c] > bestKw) { bestKw = kwScore[c]; kwCol = c; }
+  }
+
+  // startRow: first row where BOTH dtCol and kwCol have valid values
+  let startRow = 0;
+  if (dtCol >= 0 && kwCol >= 0) {
+    for (let r = 0; r < matrix.length; r++) {
+      const row = matrix[r];
+      if (!row) continue;
+      const hasDate = isDateCandidate(row[dtCol]);
+      const kw = parseKW(row[kwCol]);
+      if (hasDate && !isNaN(kw) && kw >= 0 && kw <= 9999) {
+        startRow = r;
+        break;
+      }
+    }
+  }
+
+  const confidence = dtCol >= 0 && kwCol >= 0 ? Math.min(100, Math.round((bestDt + bestKw) / SCAN_ROWS * 100)) : 0;
+
+  return { startRow, dtCol, kwCol, confidence,
+           dtScore: dtCol >= 0 ? dtScore[dtCol] : 0,
+           kwScore: kwCol >= 0 ? kwScore[kwCol] : 0 };
+}
+
+// ── colIndexToLetter: 0→A, 1→B, … ───────────────────────────────────────────
+function colIndexToLetter(idx) {
+  let s = '';
+  idx++;
+  while (idx > 0) { idx--; s = String.fromCharCode(65 + (idx % 26)) + s; idx = Math.floor(idx / 26); }
+  return s;
+}
+
+// ── parseXLSX: read sheet as raw matrix and auto-detect structure ─────────────
+function parseXLSX(buffer, sheetName) {
+  const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+  const names = workbook.SheetNames;
+  if (!names.length) throw new Error('Planilha sem abas');
+  const targetSheet = sheetName || names[0];
+  const sheet = workbook.Sheets[targetSheet];
+  if (!sheet) throw new Error('Aba não encontrada: ' + targetSheet);
+
+  // Read as raw matrix (array of arrays), native types: Date, number, string
+  const matrix = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,   // return array-of-arrays, no header mapping
+    raw: true,   // native types
+    defval: null,
+    blankrows: false,
+  });
+
+  if (!matrix.length) throw new Error('Aba selecionada está vazia');
+
+  // Auto-detect which column is datetime and which is kW
+  const detected = detectDataColumnsFromMatrix(matrix);
+
+  return {
+    matrix,
+    detected,
+    sheetName: targetSheet,
+    sheetNames: names,
+    // legacy fields (not used for XLSX, but kept for CSV path compatibility)
+    header: [],
+    rows: [],
+    decimal: '.',
+  };
+}
+
+// ── showXLSXSheetSelector ─────────────────────────────────────────────────────
+function showXLSXSheetSelector(names) {
+  const panel = document.getElementById('xlsx-sheet-panel');
+  const sel   = document.getElementById('xlsx-sheet-select');
+  const info  = document.getElementById('xlsx-sheet-info');
+
+  sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+
+  const best = detectBestSheet(names);
+  sel.value = best;
+
+  sel.onchange = () => {
+    const sheet = _xlsxPendingWorkbook.Sheets[sel.value];
+    const range = sheet ? sheet['!ref'] : null;
+    if (range) {
+      const rowCount = parseInt(range.split(':')[1].replace(/[A-Z]/g,''), 10) - 1;
+      info.textContent = `Intervalo: ${range} | ~${rowCount.toLocaleString()} linhas`;
+    } else {
+      info.textContent = 'Aba sem dados';
+    }
+  };
+
+  // Initial info for auto-selected sheet
+  const initSheet = _xlsxPendingWorkbook.Sheets[best];
+  const initRange = initSheet ? initSheet['!ref'] : null;
+  if (initRange) {
+    const initRows = parseInt(initRange.split(':')[1].replace(/[A-Z]/g,''), 10) - 1;
+    info.textContent = `Auto-selecionada: "${best}" | ${names.length} aba(s) | ~${initRows.toLocaleString()} linhas de dados`;
+  } else {
+    info.textContent = `Auto-selecionada: "${best}" | ${names.length} aba(s)`;
+  }
+
+  panel.style.display = 'block';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── confirmXLSXSheet ──────────────────────────────────────────────────────────
+function confirmXLSXSheet() {
+  const sheetName = document.getElementById('xlsx-sheet-select').value;
+  if (!sheetName || !_xlsxPendingBuffer) { alert('Nenhum arquivo pendente.'); return; }
+  document.getElementById('xlsx-sheet-panel').style.display = 'none';
+  showLoading('Processando aba "' + sheetName + '"...');
+  setTimeout(() => {
+    try {
+      const parsed = parseXLSX(_xlsxPendingBuffer, sheetName);
+      processImportedData(parsed, _xlsxPendingFilename, sheetName);
+    } catch(err) {
+      hideLoading();
+      showImportError('Erro ao processar aba: ' + err.message);
+    }
+  }, 30);
+}
+
+// ── processImportedData: unified entry point for CSV and XLSX ─────────────────
+function processImportedData(parsed, filename, sheetName) {
+  // ── XLSX path: matrix + auto-detected columns ──────────────────────────────
+  if (parsed.matrix) {
+    processFromMatrix(parsed.matrix, parsed.detected, filename, sheetName);
+    return;
+  }
+  // ── CSV path: rows keyed by header name ───────────────────────────────────
+  processFromCSVRows(parsed.rows, parsed.decimal, filename, sheetName);
+}
+
+// ── processFromMatrix: XLSX branch ───────────────────────────────────────────
+function processFromMatrix(matrix, detected, filename, sheetName) {
+  updateLoadingMsg('Detectando estrutura da planilha...');
+
+  let { startRow, dtCol, kwCol, confidence } = detected;
+
+  // Allow user overrides from the manual column inputs
+  const userDt = document.getElementById('col-datetime').value.trim();
+  const userKw = document.getElementById('col-power').value.trim();
+  if (userDt) {
+    // Accept letter (A, B, C…) or zero-based index
+    dtCol = /^[A-Za-z]+$/.test(userDt)
+      ? userDt.toUpperCase().split('').reduce((acc,c) => acc*26 + c.charCodeAt(0)-64, 0) - 1
+      : parseInt(userDt, 10);
+  }
+  if (userKw) {
+    kwCol = /^[A-Za-z]+$/.test(userKw)
+      ? userKw.toUpperCase().split('').reduce((acc,c) => acc*26 + c.charCodeAt(0)-64, 0) - 1
+      : parseInt(userKw, 10);
+  }
+
+  if (dtCol < 0 || kwCol < 0) {
+    hideLoading();
+    showImportError(
+      `Não foi possível detectar as colunas automaticamente. ` +
+      `Especifique manualmente (ex: "B" para data, "C" para kW). ` +
+      `Confiança: ${confidence}%`
+    );
+    return;
+  }
+
+  const dtLetter = colIndexToLetter(dtCol);
+  const kwLetter = colIndexToLetter(kwCol);
+
+  // Correção crítica:
+  // A memória de massa da concessionária pode ter a tabela principal de consumo,
+  // depois linhas de resumo e, mais abaixo, outra tabela com as mesmas datas
+  // (ex.: energia injetada/reverso). A versão anterior continuava lendo até o fim;
+  // na deduplicação, a segunda tabela sobrescrevia a primeira, gerando muitos zeros.
+  // Agora: localiza a primeira linha válida nas colunas escolhidas e PARA no fim da
+  // primeira tabela contínua.
+  let firstValidRow = -1;
+  for (let r = 0; r < matrix.length; r++) {
+    const row = matrix[r];
+    if (!row) continue;
+    const dt = parseDateTime(row[dtCol]);
+    const kw = parseKW(row[kwCol]);
+    if (dt && !isNaN(kw) && kw >= 0) { firstValidRow = r; break; }
+  }
+  if (firstValidRow >= 0) startRow = firstValidRow;
+
+  updateLoadingMsg(`Lendo a partir da linha ${startRow+1}: data=col ${dtLetter}, kW=col ${kwLetter}...`);
+
+  const data = [];
+  const errors = [];
+  let stoppedAt = null;
+  let invalidAfterData = 0;
+
+  for (let r = startRow; r < matrix.length; r++) {
+    const row = matrix[r] || [];
+    const dtRaw = row[dtCol];
+    const kwRaw = row[kwCol];
+
+    const blank = (dtRaw == null || dtRaw === '') && (kwRaw == null || kwRaw === '');
+    const headerLike = typeof dtRaw === 'string' && /^(data|hora|date|time|timestamp|dt)\b/i.test(dtRaw.trim());
+
+    if (data.length > 0 && (blank || headerLike)) {
+      stoppedAt = r + 1;
+      break;
+    }
+    if (blank || headerLike) continue;
+
+    const dt = parseDateTime(dtRaw);
+    const kw = parseKW(kwRaw);
+    const valid = dt && !isNaN(kw) && kw >= 0;
+
+    if (!valid) {
+      if (data.length > 0) {
+        invalidAfterData++;
+        if (data.length >= 10 || invalidAfterData >= 2) {
+          stoppedAt = r + 1;
+          break;
+        }
+      } else {
+        errors.push(`Linha ${r+1}: dado inicial inválido — data="${String(dtRaw).slice(0,30)}", kW="${String(kwRaw).slice(0,20)}"`);
+      }
+      continue;
+    }
+
+    invalidAfterData = 0;
+    data.push({ dt, kw });
+  }
+
+  if (stoppedAt) {
+    errors.push(`Leitura encerrada na linha ${stoppedAt} para evitar capturar resumos/tabela de reverso após a memória principal`);
+  }
+
+  _finalizeImport(data, errors, filename, sheetName,
+    `col ${dtLetter} (idx ${dtCol})`, `col ${kwLetter} (idx ${kwCol})`,
+    startRow, confidence);
+}
+
+// ── processFromCSVRows: CSV branch ────────────────────────────────────────────
+function processFromCSVRows(rows, decimal, filename, sheetName) {
+  updateLoadingMsg('Detectando colunas CSV...');
+
+  const header = rows.length ? Object.keys(rows[0]) : [];
+  let dtCol = document.getElementById('col-datetime').value.trim() || detectDatetimeCol(header);
+  let pwCol = document.getElementById('col-power').value.trim()    || detectPowerCol(header);
+
+  if (!dtCol) { hideLoading(); showImportError('Coluna de data/hora não detectada. Especifique manualmente.'); return; }
+  if (!pwCol) { hideLoading(); showImportError('Coluna de potência não detectada. Especifique manualmente.'); return; }
+
+  updateLoadingMsg(`Processando ${rows.length.toLocaleString()} registros CSV...`);
+
+  const data   = [];
+  const errors = [];
+
+  rows.forEach((row, i) => {
+    const dtRaw = row[dtCol];
+    const pwRaw = row[pwCol];
+    if ((dtRaw === '' || dtRaw == null) && (pwRaw === '' || pwRaw == null)) return;
+    if (typeof dtRaw === 'string' && /^(data|hora|date|time|timestamp|dt)\b/i.test(dtRaw.trim())) return;
+
+    const dt = parseDateTime(dtRaw);
+    if (!dt) { errors.push(`Linha ${i+2}: data inválida "${String(dtRaw).slice(0,30)}"`); return; }
+
+    const kw = parseKW(pwRaw);
+    if (isNaN(kw) || kw < 0) { errors.push(`Linha ${i+2}: kW inválido "${String(pwRaw).slice(0,20)}"`); return; }
+
+    data.push({ dt, kw });
+  });
+
+  _finalizeImport(data, errors, filename, sheetName, dtCol, pwCol, null, 100);
+}
+
+// ── _finalizeImport: shared tail: sort, dedup, build rawData15/Hour, render ───
+function _finalizeImport(data, errors, filename, sheetName, dtLabel, kwLabel, startRow, confidence) {
+  if (data.length === 0) {
+    hideLoading();
+    const hint = startRow != null ? ` (iniciou na linha ${startRow+1})` : '';
+    showImportError(
+      `Nenhum dado válido encontrado${hint}. ` +
+      `Verifique se as colunas estão corretas. Erros: ${errors.slice(0,3).join('; ')}`
+    );
+    return;
+  }
+
+  updateLoadingMsg(`Ordenando ${data.length.toLocaleString()} registros...`);
+  data.sort((a, b) => a.dt - b.dt);
+
+  // Deduplicate identical timestamps.
+  // Regra corrigida: manter a PRIMEIRA ocorrência. Em arquivos da concessionária,
+  // a segunda ocorrência pode pertencer à tabela de reverso/injeção.
+  const dedupMap = new Map();
+  let dupCount = 0;
+  data.forEach(d => {
+    const key = d.dt.getTime();
+    if (!dedupMap.has(key)) dedupMap.set(key, d);
+    else dupCount++;
+  });
+  const finalData = [...dedupMap.values()].sort((a,b) => a.dt - b.dt);
+  if (dupCount > 0) errors.push(`${dupCount} timestamp(s) duplicado(s) removido(s) — mantida a primeira ocorrência`);
+
+  // Detect interval (median of first 40 consecutive gaps)
+  const gapSamples = [];
+  for (let i = 1; i < Math.min(40, finalData.length); i++) {
+    const diff = (finalData[i].dt - finalData[i-1].dt) / 60000;
+    if (diff > 0 && diff <= 60) gapSamples.push(diff);
+  }
+  gapSamples.sort((a,b) => a-b);
+  const medianInterval = gapSamples.length ? gapSamples[Math.floor(gapSamples.length/2)] : 15;
+
+  updateLoadingMsg('Construindo bases de dados...');
+  rawData15 = finalData.map(d => ({
+    dt:        d.dt,
+    kw:        d.kw,
+    kwh:       d.kw * 0.25,
+    dateStr:   formatDate(d.dt),
+    timeStr:   formatTime(d.dt),
+    hour:      d.dt.getHours(),
+    minute:    d.dt.getMinutes(),
+    dow:       d.dt.getDay(),
+    monthNum:  d.dt.getMonth(),
+    monthYear: `${d.dt.getFullYear()}-${String(d.dt.getMonth()+1).padStart(2,'0')}`,
+  }));
+
+  buildHourlyBase();
+
+  updateLoadingMsg('Atualizando interface...');
+
+  const kwVals = rawData15.map(d => d.kw);
+  const kwMin  = Math.min(...kwVals);
+  const kwMax  = Math.max(...kwVals);
+  const kwAvg  = kwVals.reduce((a,b) => a+b, 0) / kwVals.length;
+
+  updateImportStatus(
+    filename, finalData.length, errors, medianInterval,
+    dtLabel, kwLabel, kwMin, kwAvg, kwMax,
+    sheetName || null, startRow, confidence
+  );
+
+  renderPreview();
+  document.getElementById('status-data').textContent = filename;
+  document.getElementById('status-data').className   = 'status-chip ok';
+  document.getElementById('status-records').textContent = finalData.length.toLocaleString() + ' reg.';
+
+  hideLoading();
+
+  const successMsg =
+    `✅ ${finalData.length.toLocaleString()} registros importados.` +
+    (dupCount > 0 ? ` (+${dupCount} duplicatas removidas)` : '') +
+    ` Base 15min: ${rawData15.length.toLocaleString()} | Base horária: ${rawDataHour.length.toLocaleString()}`;
+
+  if (errors.filter(e => !e.includes('duplicado')).length > 0) {
+    showAlerts([{ type: 'warn', msg: `⚠️ ${errors.filter(e=>!e.includes('duplicado')).length} linha(s) com problema. ${successMsg}` }]);
+  } else {
+    showAlerts([{ type: 'ok', msg: successMsg }]);
+  }
+}
+
+// ── detectDatetimeCol / detectPowerCol (CSV fallback by header name) ──────────
+function detectDatetimeCol(header) {
+  const keywords = ['data', 'date', 'datetime', 'timestamp', 'hora', 'time', 'dt'];
+  return header.find(h => keywords.some(k => h.toLowerCase().includes(k))) || header[0];
+}
+function detectPowerCol(header) {
+  const keywords = ['kw', 'potencia', 'potência', 'demanda', 'power', 'consumo', 'carga'];
+  return header.find(h => keywords.some(k => h.toLowerCase().includes(k))) || header[1];
+}
+function buildHourlyBase() {
+  const hourMap = new Map();
+  rawData15.forEach(d => {
+    const key = d.dateStr + 'T' + String(d.hour).padStart(2,'0');
+    if (!hourMap.has(key)) hourMap.set(key, { dt: new Date(d.dt), dateStr: d.dateStr, hour: d.hour, dow: d.dow, monthNum: d.monthNum, monthYear: d.monthYear, intervals: [] });
+    hourMap.get(key).intervals.push(d.kw);
+  });
+  rawDataHour = [];
+  hourMap.forEach(v => {
+    const kwAvg = v.intervals.reduce((a,b)=>a+b,0) / v.intervals.length;
+    const kwhSum = v.intervals.reduce((a,b)=>a+b,0) * 0.25;
+    rawDataHour.push({ ...v, kw: kwAvg, kwh: kwhSum });
+  });
+  rawDataHour.sort((a,b) => a.dt - b.dt);
+}
+
+function detectDatetimeCol(header) {
+  const keywords = ['data', 'date', 'datetime', 'timestamp', 'hora', 'time', 'dt'];
+  return header.find(h => keywords.some(k => h.toLowerCase().includes(k))) || header[0];
+}
+
+function detectPowerCol(header) {
+  const keywords = ['kw', 'potencia', 'potência', 'demanda', 'power', 'consumo', 'carga'];
+  return header.find(h => keywords.some(k => h.toLowerCase().includes(k))) || header[1];
+}
+
+function parseDateTime(str) {
+  if (str == null || str === '') return null;
+
+  // Native JS Date object (from XLSX cellDates:true)
+  if (str instanceof Date) return isNaN(str.getTime()) ? null : str;
+
+  // Excel serial number (numeric) — XLSX raw:true may pass these through
+  if (typeof str === 'number') {
+    // Excel epoch: 1 = 1900-01-01 (with Lotus 1-2-3 leap year bug offset)
+    if (str > 1 && str < 2958466) { // reasonable date range
+      const ms = (str - 25569) * 86400000; // 25569 = days from 1900-01-01 to 1970-01-01
+      const d = new Date(ms);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+  }
+
+  const s = String(str).trim();
+  if (!s) return null;
+
+  let m;
+
+  // ISO: yyyy-mm-dd HH:mm or yyyy-mm-ddTHH:mm
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0));
+
+  // BR: dd/mm/yyyy HH:mm  or  dd/mm/yyyy HH:mm:ss
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})[\s\-T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +(m[6]||0));
+
+  // dd-mm-yyyy HH:mm
+  m = s.match(/^(\d{2})-(\d{2})-(\d{4})[\s\-T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +(m[6]||0));
+
+  // yyyy/mm/dd HH:mm
+  m = s.match(/^(\d{4})\/(\d{2})\/(\d{2})[\s\-T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0));
+
+  // dd/mm/yyyy only
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+
+  // yyyy-mm-dd only
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+
+  // Fallback: native JS parser (handles ISO 8601 with timezone etc.)
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatDate(dt) { return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; }
+function formatTime(dt) { return `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`; }
+function formatDateTime(dt) { return formatDate(dt) + ' ' + formatTime(dt); }
+function formatNumber(n, dec=1) { return n == null || isNaN(n) ? '-' : n.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+function formatCurrency(n) { return (n == null || !Number.isFinite(Number(n))) ? '-' : 'R$ ' + Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function updateImportStatus(filename, count, errors, interval, dtLabel, kwLabel, kwMin, kwAvg, kwMax, sheetName, startRow, confidence) {
+  const el = document.getElementById('import-status');
+  const dateFirst = rawData15[0]?.dt;
+  const dateLast  = rawData15[rawData15.length-1]?.dt;
+  const span      = dateLast && dateFirst ? Math.round((dateLast - dateFirst) / 86400000) : 0;
+  const ignorados = errors.filter(e => !e.includes('duplicado')).length;
+
+  // Completeness
+  const expectedIntervals = Math.round(span * 24 * (60 / interval));
+  const completeness       = expectedIntervals > 0 ? Math.min(100, rawData15.length / expectedIntervals * 100) : 0;
+  const completenessBadge  = completeness >= 95 ? 'alert-ok' : completeness >= 80 ? 'alert-warn' : 'alert-error';
+
+  const infoRows = [
+    ['Arquivo',           filename],
+    sheetName ? ['Aba utilizada', sheetName] : null,
+    startRow != null ? ['Linha inicial detectada', `${startRow + 1}`] : null,
+    ['Coluna Data/Hora',  dtLabel],
+    ['Coluna kW',         kwLabel],
+    confidence != null ? ['Confiança detecção', `${confidence}%`] : null,
+    ['Registros válidos', count.toLocaleString()],
+    ['Registros ignorados', ignorados > 0 ? `⚠️ ${ignorados}` : '0'],
+    ['Data inicial',      dateFirst ? formatDate(dateFirst) : '-'],
+    ['Data final',        dateLast  ? formatDate(dateLast)  : '-'],
+    ['Span total',        span + ' dias'],
+    ['Intervalo detectado', interval + ' min'],
+    ['kW mínimo',         formatNumber(kwMin) + ' kW'],
+    ['kW médio',          formatNumber(kwAvg) + ' kW'],
+    ['kW máximo',         formatNumber(kwMax) + ' kW'],
+    ['Base 15min',        rawData15.length.toLocaleString()  + ' registros'],
+    ['Base horária',      rawDataHour.length.toLocaleString() + ' registros'],
+  ].filter(Boolean);
+
+  // Low-count warning
+  const lowCountWarn = rawData15.length > 0 && completeness < 70
+    ? `<div class="alert alert-warn" style="margin-top:8px">
+        ⚠️ Quantidade de registros menor que o esperado (${completeness.toFixed(1)}%).
+        Verifique se a aba e as colunas foram detectadas corretamente.
+       </div>`
+    : '';
+
+  el.innerHTML = `
+    <div class="alert ${completenessBadge}">
+      ${completeness >= 95 ? '✅' : completeness >= 80 ? '⚠️' : '❌'}
+      Completude estimada: <strong>${completeness.toFixed(1)}%</strong>
+      &nbsp;(${rawData15.length.toLocaleString()} / ~${expectedIntervals.toLocaleString()} intervalos esperados)
+    </div>
+    ${lowCountWarn}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px">
+      ${infoRows.map(([k,v]) => `
+        <div style="padding:5px 8px;background:var(--bg3);border-radius:4px;border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text3);text-transform:uppercase;margin-bottom:2px">${k}</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text);word-break:break-all">${v}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderPreview() {
+  const tbody = document.getElementById('preview-body');
+  const count = document.getElementById('preview-count');
+  const show = rawData15.slice(0, 50);
+  const params = getParams();
+  count.textContent = `Mostrando ${show.length} de ${rawData15.length}`;
+  tbody.innerHTML = show.map(d => {
+    const isPonta = isInPonta(d.hour, d.minute, params);
+    const isExcluded = isExcludedDay(d.dt, params);
+    return `<tr>
+      <td>${d.dateStr} ${d.timeStr}</td>
+      <td class="num ${d.kw > params.demandaContratada ? 'alert-cell' : ''}">${formatNumber(d.kw, 2)}</td>
+      <td class="num">${formatNumber(d.kwh, 3)}</td>
+      <td>${isExcluded ? '<span style="color:var(--text3)">—</span>' : (isPonta ? '<span class="badge badge-ponta">PONTA</span>' : '<span class="badge badge-fp">F.PONTA</span>')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function isInPonta(hour, minute, params) {
+  const min = hour * 60 + minute;
+  return min >= params.pontaIniMin && min < params.pontaFimMin;
+}
+
+function isExcludedDay(dt, params) {
+  const dow = dt.getDay();
+  if (params.excluirSabados && dow === 6) return true;
+  if (params.excluirDomingos && dow === 0) return true;
+  if (params.excluirFeriados && params.feriados.has(formatDate(dt))) return true;
+  return false;
+}
+
+function showImportError(msg) {
+  document.getElementById('import-status').innerHTML = `<div class="alert alert-error">❌ ${msg}</div>`;
+}
+
+function showAlerts(alerts) {
+  const container = document.getElementById('alerts-container');
+  container.innerHTML = alerts.map(a => `<div class="alert alert-${a.type}">${a.msg}</div>`).join('');
+}
+
+// ============================================================
+// SAMPLE DATA
+// ============================================================
+function loadSampleData() {
+  showLoading('Gerando dados de demonstração...');
+  setTimeout(() => {
+    const data = generateSampleData();
+    processImportedData(data, 'demo_2024.csv');
+  }, 100);
+}
+
+function generateSampleData() {
+  const rows = [];
+  const start = new Date(2024, 0, 1, 0, 0);
+  const end = new Date(2024, 11, 31, 23, 45);
+  let cur = new Date(start);
+  const header = ['DataHora', 'Demanda_kW'];
+  
+  while (cur <= end) {
+    const h = cur.getHours();
+    const dow = cur.getDay();
+    let base = 120;
+    
+    // weekday profile
+    if (dow >= 1 && dow <= 5) {
+      if (h >= 7 && h <= 11) base = 200 + Math.random() * 60;
+      else if (h >= 12 && h <= 13) base = 160 + Math.random() * 40;
+      else if (h >= 14 && h <= 17) base = 220 + Math.random() * 80;
+      else if (h >= 18 && h <= 20) base = 280 + Math.random() * 100; // ponta alta
+      else if (h >= 21 && h <= 22) base = 180 + Math.random() * 40;
+      else base = 100 + Math.random() * 30;
+    } else if (dow === 6) {
+      if (h >= 8 && h <= 14) base = 150 + Math.random() * 50;
+      else base = 90 + Math.random() * 20;
+    } else {
+      base = 80 + Math.random() * 20;
+    }
+    
+    // seasonal variation
+    const month = cur.getMonth();
+    const seasonal = 1 + 0.15 * Math.sin((month - 5) * Math.PI / 6);
+    base *= seasonal;
+    
+    // occasional spikes for shaving demo
+    if (dow >= 1 && dow <= 5 && Math.random() < 0.03) base *= 1.3;
+    
+    rows.push({ DataHora: formatDate(cur) + ' ' + formatTime(cur), Demanda_kW: base.toFixed(2) });
+    cur = new Date(cur.getTime() + 15 * 60000);
+  }
+  
+  return { header, rows, decimal: '.' };
+}
+
+// ============================================================
+// MAIN ANALYSIS
+// ============================================================
+async function runAllAnalysis() {
+  if (rawData15.length === 0) { alert('Importe dados primeiro!'); return; }
+  showLoading('Executando análise completa...');
+  try {
+    // ── Step 1: cálculos locais (dependem dos dados brutos) ──────────────
+    const params = getParams();
+    updateLoadingMsg('Classificando intervalos...');
+    classifyIntervals(params);
+
+    updateLoadingMsg('Calculando KPIs gerais...');
+    const overview = calcOverview(params);
+
+    updateLoadingMsg('Analisando peak shaving (15min)...');
+    const peakShaving = calcPeakShaving(params);
+
+    updateLoadingMsg('Analisando load shifting (horário)...');
+    const loadShift = calcLoadShift(params);
+
+    // ── Step 2: envia para o servidor calcular BESS e cenários ───────────
+    updateLoadingMsg('Dimensionando BESS no servidor...');
+
+    // Adiciona dados de período ao params para o servidor
+    let _periodoInfo = { start: null, diasCorridos: 365 };
+    try { _periodoInfo = getDatasetPeriodInfo(); } catch(e) {}
+    const activeDates = new Set(rawData15.filter(d => d.isActive).map(d => d.dateStr));
+    params._diasPontaPeriodo = activeDates.size || 1;
+    params._diasPontaAnoRef = countTariffDaysInReferenceYear(params, _periodoInfo.start ? _periodoInfo.start.getFullYear() : new Date().getFullYear());
+    params._diasCorridos = _periodoInfo.diasCorridos || 365;
+
+    const resp = await fetch(
+      'https://znwjeobmlkssyauedaib.supabase.co/functions/v1/calcular-bess2',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer sb_publishable_oEBhE-RFkSkyTOVaIuObOQ_kv9dehuC'
+        },
+        body: JSON.stringify({ params, peakShaving, loadShift })
+      }
+    );
+
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.erro || 'Erro no servidor');
+
+    const bess = data.bess;
+    const cenarios = data.cenarios;
+
+    analysisResults = { overview, peakShaving, loadShift, bess, cenarios, params };
+
+    // ── Step 3: renderizar ───────────────────────────────────────────────
+    updateLoadingMsg('Renderizando gráficos...');
+    const allPages = document.querySelectorAll('.page');
+    allPages.forEach(p => p.classList.add('rendering'));
+
+    renderOverview(overview, params);
+    renderCurvaPage(params);
+    renderPeakShaving(peakShaving, params);
+    renderLoadShift(loadShift, params);
+    renderBESS(bess, params);
+    renderCenarios(cenarios, params);
+
+    allPages.forEach(p => p.classList.remove('rendering'));
+
+    hideLoading();
+    showPage('overview');
+  } catch(e) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('rendering'));
+    hideLoading();
+    console.error('[BESS] Erro na análise:', e);
+    alert('Erro na análise: ' + e.message + '\n\nLinha: ' + e.stack);
+  }
+}
+
+function classifyIntervals(params) {
+  rawData15.forEach(d => {
+    d.isPonta = isInPonta(d.hour, d.minute, params);
+    d.isExcluded = isExcludedDay(d.dt, params);
+    d.isWorkday = !isExcludedDay(d.dt, params);
+    d.isActive = !d.isExcluded;
+  });
+  rawDataHour.forEach(d => {
+    d.isPonta = isInPonta(d.hour, 0, params);
+    d.isExcluded = isExcludedDay(d.dt, params);
+    d.isWorkday = !isExcludedDay(d.dt, params);
+    d.isActive = !d.isExcluded;
+  });
+}
+
+function calcOverview(params) {
+  const active15 = rawData15.filter(d => d.isActive);
+  const active1h = rawDataHour.filter(d => d.isActive);
+  
+  const allKW = active15.map(d => d.kw);
+  const allKWH = active15.map(d => d.kwh);
+  
+  const totalKWH = allKWH.reduce((a,b)=>a+b, 0);
+  const maxKW = Math.max(...allKW);
+  const minKW = Math.min(...allKW);
+  const avgKW = allKW.reduce((a,b)=>a+b,0) / allKW.length;
+  
+  const pontaKWH = active15.filter(d=>d.isPonta).reduce((a,d)=>a+d.kwh, 0);
+  const fpKWH = active15.filter(d=>!d.isPonta).reduce((a,d)=>a+d.kwh, 0);
+  
+  const pontaKWHCost = pontaKWH * params.tarifaPonta;
+  const fpKWHCost = fpKWH * params.tarifaFP;
+  
+  // monthly energy
+  const monthly = {};
+  active1h.forEach(d => {
+    if (!monthly[d.monthYear]) monthly[d.monthYear] = { kwh: 0, pontaKwh: 0 };
+    monthly[d.monthYear].kwh += d.kwh;
+    if (d.isPonta) monthly[d.monthYear].pontaKwh += d.kwh;
+  });
+  
+  const months = Object.keys(monthly).sort();
+  
+  // factor de carga
+  const fcarga = avgKW / maxKW;
+  
+  return {
+    totalKWH, maxKW, minKW, avgKW, pontaKWH, fpKWH,
+    pontaKWHCost, fpKWHCost, fcarga,
+    monthly, months,
+    nDias: new Set(active15.map(d=>d.dateStr)).size,
+    active15, active1h
+  };
+}
+
+// ============================================================
+// PEAK SHAVING ANALYSIS (15min base)
+// ============================================================
+function calcPeakShaving(params) {
+  const limite = params.limiteShaving;
+  const all15 = rawData15; // use ALL data (not filtered by excluded days for peak detection)
+  
+  const excedentes = all15.map(d => ({
+    ...d,
+    exc: Math.max(0, d.kw - limite)
+  }));
+  
+  const comExcedente = excedentes.filter(d => d.exc > 0);
+  const energiaShaving = comExcedente.reduce((a,d) => a + d.exc * 0.25, 0);
+  
+  const maxPico = Math.max(...all15.map(d=>d.kw));
+  const maxExc = Math.max(...excedentes.map(d=>d.exc));
+  
+  const freq = comExcedente.length;
+  const pctFreq = freq / all15.length * 100;
+  
+  // worst days
+  const byDay = {};
+  excedentes.forEach(d => {
+    if (!byDay[d.dateStr]) byDay[d.dateStr] = { pico: 0, energiaExc: 0, count: 0, dateStr: d.dateStr };
+    if (d.kw > byDay[d.dateStr].pico) byDay[d.dateStr].pico = d.kw;
+    byDay[d.dateStr].energiaExc += d.exc * 0.25;
+    if (d.exc > 0) byDay[d.dateStr].count++;
+  });
+  
+  const pioresDias = Object.values(byDay).filter(d=>d.energiaExc>0).sort((a,b)=>b.energiaExc-a.energiaExc).slice(0, 20);
+  
+  // top picos
+  const topPicos = [...comExcedente].sort((a,b)=>b.kw-a.kw).slice(0, 20);
+  
+  // PCS needed = max excedente (single interval peak power above limit)
+  const pcsPotencia = maxExc;
+  
+  // energia para pior caso (pior dia)
+  const piorDiaEnergy = pioresDias[0]?.energiaExc || 0;
+  const piorDiaPico = pioresDias[0]?.pico || 0;
+  
+  // Demand saving by billing month: max monthly excess over shaving limit
+  const mensal = {};
+  excedentes.forEach(d => {
+    const key = d.monthYear || d.dateStr.substring(0, 7);
+    if (!mensal[key]) mensal[key] = { maxKW: 0, maxExc: 0, energiaExc: 0, countExc: 0 };
+    mensal[key].maxKW = Math.max(mensal[key].maxKW, d.kw);
+    mensal[key].maxExc = Math.max(mensal[key].maxExc, d.exc);
+    mensal[key].energiaExc += d.exc * 0.25;
+    if (d.exc > 0) mensal[key].countExc++;
+  });
+
+  // For timeline data (sample every N points for chart)
+  const timelineData = all15;
+  
+  return {
+    limite, maxPico, maxExc, freq, pctFreq, energiaShaving,
+    pioresDias, topPicos, pcsPotencia, piorDiaEnergy, piorDiaPico,
+    timelineData, excedentes,
+    nDiasComExcedente: pioresDias.length,
+    energiaPorDia: byDay,   // all days keyed by dateStr, including energiaExc=0 days
+    mensal
+  };
+}
+
+// ============================================================
+// LOAD SHIFTING ANALYSIS (hourly base)
+// ============================================================
+function calcLoadShift(params) {
+  const pontaHours = rawDataHour.filter(d => d.isPonta && d.isActive);
+  
+  // group by day
+  const byDay = {};
+  pontaHours.forEach(d => {
+    if (!byDay[d.dateStr]) byDay[d.dateStr] = { dateStr: d.dateStr, kwh: 0, kw: 0, count: 0, dt: d.dt };
+    byDay[d.dateStr].kwh += d.kwh;
+    byDay[d.dateStr].kw = Math.max(byDay[d.dateStr].kw, d.kw);
+    byDay[d.dateStr].count++;
+  });
+  
+  const days = Object.values(byDay).sort((a,b)=>a.dt-b.dt);
+  
+  if (days.length === 0) return { days: [], avgDaily: 0, maxDaily: 0, minDaily: 0, totalPontaKWH: 0, pioresDias: [], monthly: {} };
+  
+  const avgDaily = days.reduce((a,d)=>a+d.kwh,0) / days.length;
+  const maxDaily = Math.max(...days.map(d=>d.kwh));
+  const minDaily = Math.min(...days.map(d=>d.kwh));
+  const totalPontaKWH = days.reduce((a,d)=>a+d.kwh,0);
+  
+  const pioresDias = [...days].sort((a,b)=>b.kwh-a.kwh).slice(0, 20);
+  
+  // monthly
+  const monthly = {};
+  days.forEach(d => {
+    const my = d.dateStr.substring(0, 7);
+    if (!monthly[my]) monthly[my] = { kwh: 0, count: 0 };
+    monthly[my].kwh += d.kwh;
+    monthly[my].count++;
+  });
+  
+  // hourly profile ponta vs fp
+  const hourProfile = {};
+  for (let h = 0; h < 24; h++) hourProfile[h] = { ponta: [], fp: [] };
+  rawDataHour.filter(d=>d.isActive).forEach(d => {
+    if (d.isPonta) hourProfile[d.hour].ponta.push(d.kw);
+    else hourProfile[d.hour].fp.push(d.kw);
+  });
+  
+  const avgHour = Array.from({length:24}, (_,h) => ({
+    h,
+    ponta: hourProfile[h].ponta.length ? hourProfile[h].ponta.reduce((a,b)=>a+b,0)/hourProfile[h].ponta.length : null,
+    fp: hourProfile[h].fp.length ? hourProfile[h].fp.reduce((a,b)=>a+b,0)/hourProfile[h].fp.length : null,
+  }));
+  
+  const variability = days.map(d=>d.kwh);
+  const stdDev = calcStdDev(variability);
+  
+  // Build a map keyed by dateStr for fast lookup in hybrid calc
+  const energiaPontaPorDia = {};
+  days.forEach(d => { energiaPontaPorDia[d.dateStr] = d.kwh; });
+
+  const maxHourlyPontaKW = days.length ? Math.max(...days.map(d => d.kw || 0)) : 0;
+
+  return { days, avgDaily, maxDaily, minDaily, totalPontaKWH, pioresDias, monthly, avgHour, stdDev, energiaPontaPorDia, maxHourlyPontaKW };
+}
+
+function calcStdDev(arr) {
+  if (!arr.length) return 0;
+  const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+  return Math.sqrt(arr.reduce((a,b)=>a+(b-mean)**2,0)/arr.length);
+}
+
+
+// ============================================================
+// ANNUALIZATION HELPERS
+// ============================================================
+function getDatasetPeriodInfo() {
+  if (!rawData15.length) {
+    return { start: null, end: null, diasCorridos: 0, diasCalendario: 0 };
+  }
+  const start = new Date(rawData15[0].dt);
+  const end = new Date(rawData15[rawData15.length - 1].dt);
+  const msDia = 24 * 60 * 60 * 1000;
+  const diasCorridos = Math.max(1, (end - start) / msDia);
+  const diasCalendario = Math.max(1, Math.floor((new Date(end.getFullYear(), end.getMonth(), end.getDate()) - new Date(start.getFullYear(), start.getMonth(), start.getDate())) / msDia) + 1);
+  return { start, end, diasCorridos, diasCalendario };
+}
+
+function isExcludedDayForDateOnly(dt, params) {
+  const dow = dt.getDay();
+  if (params.excluirSabados && dow === 6) return true;
+  if (params.excluirDomingos && dow === 0) return true;
+  if (params.excluirFeriados && params.feriados.has(formatDate(dt))) return true;
+  return false;
+}
+
+function countTariffDaysBetween(start, end, params) {
+  if (!start || !end) return 0;
+  let count = 0;
+  const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  while (cur <= last) {
+    if (!isExcludedDayForDateOnly(cur, params)) count++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+function countTariffDaysInReferenceYear(params, year) {
+  let y = year;
+  if (!y) {
+    try {
+      const dt = rawData15[0]?.dt;
+      y = dt ? (dt instanceof Date ? dt : new Date(dt)).getFullYear() : new Date().getFullYear();
+    } catch(e) { y = new Date().getFullYear(); }
+  }
+  return countTariffDaysBetween(new Date(y, 0, 1), new Date(y, 11, 31), params) || 260;
+}
+
+// ============================================================
+// BESS DIMENSIONING
+// ============================================================
+// ============================================================
+// RENDER: OVERVIEW
+// ============================================================
+function renderOverview(ov, params) {
+  document.getElementById('overview-no-data').style.display = 'none';
+  document.getElementById('overview-content').style.display = 'block';
+  
+  const kpi1 = document.getElementById('kpi-row-1');
+  kpi1.innerHTML = `
+    ${kpiCard('Pico Máximo', formatNumber(ov.maxKW), 'kW', 'red', `Acima de ${formatNumber(params.demandaContratada)} kW contratado`)}
+    ${kpiCard('Demanda Média', formatNumber(ov.avgKW), 'kW', 'accent', 'Média geral de todos os intervalos')}
+    ${kpiCard('Energia Total', formatNumber(ov.totalKWH/1000, 1), 'MWh', 'green', 'Período analisado')}
+    ${kpiCard('Fator de Carga', (ov.fcarga*100).toFixed(1), '%', 'purple', 'Avg/Max (ideal > 80%)')}
+    ${kpiCard('Dias Analisados', ov.nDias, 'dias', 'yellow', 'Dias úteis/ativos')}
+  `;
+  
+  const kpi2 = document.getElementById('kpi-row-2');
+  kpi2.innerHTML = `
+    ${kpiCard('Energia Ponta', formatNumber(ov.pontaKWH/1000, 1), 'MWh', 'orange', formatCurrency(ov.pontaKWHCost))}
+    ${kpiCard('Energia Fora Ponta', formatNumber(ov.fpKWH/1000, 1), 'MWh', 'accent', formatCurrency(ov.fpKWHCost))}
+    ${kpiCard('Custo Energia (est.)', formatCurrency(ov.pontaKWHCost + ov.fpKWHCost), '', 'green', 'Tarifas configuradas')}
+    ${kpiCard('Pico Mínimo', formatNumber(ov.minKW), 'kW', 'purple', 'Menor registro')}
+  `;
+  
+  // charts
+  destroyChart('chart-dist-energia');
+  safeChart('chart-dist-energia', {
+    type: 'doughnut',
+    data: {
+      labels: ['Ponta', 'Fora Ponta'],
+      datasets: [{ data: [ov.pontaKWH, ov.fpKWH], backgroundColor: ['#ff6d00', '#00d4ff'], borderWidth: 0 }]
+    },
+    options: { plugins: { legend: { labels: { color: '#90a4ae', font: { family: 'IBM Plex Mono', size: 11 } } } }, cutout: '65%' }
+  });
+  
+  // energia mensal
+  const months = ov.months;
+  const monthLabels = months.map(m => {
+    const [y,mo] = m.split('-');
+    return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][parseInt(mo)-1] + '/' + y.slice(2);
+  });
+  
+  destroyChart('chart-energia-mes');
+  safeChart('chart-energia-mes', {
+    type: 'bar',
+    data: {
+      labels: monthLabels,
+      datasets: [
+        { label: 'Fora Ponta (MWh)', data: months.map(m=>(ov.monthly[m]?.kwh - ov.monthly[m]?.pontaKwh)/1000), backgroundColor: '#00d4ff44', borderColor: '#00d4ff', borderWidth: 1 },
+        { label: 'Ponta (MWh)', data: months.map(m=>ov.monthly[m]?.pontaKwh/1000), backgroundColor: '#ff6d0066', borderColor: '#ff6d00', borderWidth: 1 }
+      ]
+    },
+    options: chartOpts({ stacked: true, yLabel: 'MWh' })
+  });
+  
+  // Alerts
+  const alerts = [];
+  if (ov.maxKW > params.demandaContratada * 1.1) alerts.push({ type: 'warn', msg: `⚠️ Pico máximo de ${formatNumber(ov.maxKW)} kW está ${formatNumber(ov.maxKW - params.demandaContratada)} kW acima da demanda contratada (${params.demandaContratada} kW)` });
+  if (ov.fcarga < 0.5) alerts.push({ type: 'warn', msg: `⚠️ Fator de carga baixo (${(ov.fcarga*100).toFixed(1)}%). Indica perfil irregular com grandes variações de demanda.` });
+  if (ov.pontaKWH / ov.totalKWH > 0.25) alerts.push({ type: 'orange', msg: `⚡ ${(ov.pontaKWH / ov.totalKWH * 100).toFixed(1)}% da energia consumida está no horário de ponta — alto potencial de arbitragem.` });
+  if (alerts.length === 0) alerts.push({ type: 'ok', msg: '✅ Nenhum alerta crítico detectado nos dados.' });
+  
+  document.getElementById('alertas-tecnicos').innerHTML = alerts.map(a => `<div class="alert alert-${a.type === 'orange' ? 'warn' : a.type}">${a.msg}</div>`).join('');
+}
+
+function kpiCard(label, value, unit, color, sub='') {
+  return `<div class="kpi-card ${color}">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value">${value}<span class="kpi-unit">${unit}</span></div>
+    ${sub ? `<div class="kpi-sub">${sub}</div>` : ''}
+  </div>`;
+}
+
+// ============================================================
+// RENDER: CURVA DE CARGA
+// ============================================================
+function renderCurvaPage(params) {
+  document.getElementById('curva-no-data').style.display = 'none';
+  document.getElementById('curva-content').style.display = 'block';
+  updateCurvaAnual();
+  renderCurvaDiaria();
+  renderHistograma();
+  renderLDC();
+  renderHeatmap(params);
+}
+
+function updateCurvaAnual() {
+  const filter = document.getElementById('curva-filter')?.value || 'all';
+  let data = rawDataHour;
+  if (filter === 'weekday') data = data.filter(d => d.dow >= 1 && d.dow <= 5);
+  if (filter === 'weekend') data = data.filter(d => d.dow === 0 || d.dow === 6);
+
+  if (!data.length) {
+    console.warn('[BESS] updateCurvaAnual: sem dados para gráfico');
+    return;
+  }
+
+  // sample to ~500 points for performance
+  const step = Math.max(1, Math.floor(data.length / 500));
+  const sampled = data.filter((_, i) => i % step === 0);
+  
+  const params = getParams();
+  
+  destroyChart('chart-curva-anual');
+  safeChart('chart-curva-anual', {
+    type: 'line',
+    data: {
+      labels: sampled.map(d => d.dateStr + ' ' + String(d.hour).padStart(2,'0') + 'h'),
+      datasets: [
+        {
+          label: 'Demanda (kW)',
+          data: sampled.map(d=>d.kw),
+          borderColor: '#00d4ff',
+          backgroundColor: 'rgba(0,212,255,0.05)',
+          borderWidth: 1,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.1
+        },
+        {
+          label: 'Demanda Contratada',
+          data: sampled.map(() => params.demandaContratada),
+          borderColor: '#ffd600',
+          borderWidth: 1.5,
+          borderDash: [5,5],
+          pointRadius: 0
+        }
+      ]
+    },
+    options: chartOpts({ yLabel: 'kW', interaction: { mode: 'index', intersect: false } })
+  });
+}
+
+function renderCurvaDiaria() {
+  const hourAvg = Array.from({length:24}, (_,h) => {
+    const vals = rawDataHour.filter(d=>d.hour===h && d.isActive).map(d=>d.kw);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  });
+  const params = getParams();
+  
+  destroyChart('chart-curva-diaria');
+  safeChart('chart-curva-diaria', {
+    type: 'line',
+    data: {
+      labels: Array.from({length:24},(_,h)=>h+'h'),
+      datasets: [
+        { label: 'Demanda Média (kW)', data: hourAvg, borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.1)', fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: hourAvg.map((_,h) => isInPonta(h,0,params) ? '#ff6d00' : '#00d4ff') },
+        { label: 'Limite Shaving', data: Array(24).fill(params.limiteShaving), borderColor: '#ffd600', borderDash: [4,4], borderWidth: 1.5, pointRadius: 0 }
+      ]
+    },
+    options: chartOpts({ yLabel: 'kW' })
+  });
+}
+
+function renderHistograma() {
+  const vals = rawData15.filter(d=>d.isActive).map(d=>d.kw);
+  if (!vals.length) { console.warn('[BESS] renderHistograma: sem dados'); return; }
+  const min = Math.floor(Math.min(...vals)/10)*10;
+  const max = Math.ceil(Math.max(...vals)/10)*10;
+  const bins = 20;
+  const width = (max - min) / bins;
+  const counts = Array(bins).fill(0);
+  const labels = [];
+  for (let i = 0; i < bins; i++) labels.push((min + i*width).toFixed(0) + '-' + (min + (i+1)*width).toFixed(0));
+  vals.forEach(v => {
+    const idx = Math.min(bins-1, Math.floor((v - min) / width));
+    counts[idx]++;
+  });
+  
+  destroyChart('chart-histograma');
+  safeChart('chart-histograma', {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Frequência (intervalos)', data: counts, backgroundColor: '#00d4ff55', borderColor: '#00d4ff', borderWidth: 1 }]
+    },
+    options: chartOpts({ yLabel: 'Intervalos', xLabel: 'kW' })
+  });
+}
+
+function renderLDC() {
+  const sorted = rawData15.filter(d=>d.isActive).map(d=>d.kw).sort((a,b)=>b-a);
+  if (!sorted.length) { console.warn('[BESS] renderLDC: sem dados'); return; }
+  const step = Math.max(1, Math.floor(sorted.length/200));
+  const sampled = sorted.filter((_,i)=>i%step===0);
+  const pct = sampled.map((_,i)=>(i/(sampled.length-1)*100).toFixed(1));
+  const params = getParams();
+  
+  destroyChart('chart-ldc');
+  safeChart('chart-ldc', {
+    type: 'line',
+    data: {
+      labels: pct,
+      datasets: [
+        { label: 'LDC (kW)', data: sampled, borderColor: '#7c4dff', fill: true, backgroundColor: 'rgba(124,77,255,0.08)', borderWidth: 2, pointRadius: 0, tension: 0 },
+        { label: 'Limite Shaving', data: Array(sampled.length).fill(params.limiteShaving), borderColor: '#ffd600', borderDash:[4,4], borderWidth:1.5, pointRadius:0 }
+      ]
+    },
+    options: chartOpts({ xLabel: '% do tempo (%)', yLabel: 'kW' })
+  });
+}
+
+function renderHeatmap(params) {
+  const container = document.getElementById('heatmap-container');
+  const days = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  
+  // avg kW per [dow][hour]
+  const matrix = Array.from({length:7},()=>Array(24).fill(null));
+  const counts = Array.from({length:7},()=>Array(24).fill(0));
+  
+  rawDataHour.forEach(d => {
+    if (!matrix[d.dow][d.hour]) matrix[d.dow][d.hour] = 0;
+    matrix[d.dow][d.hour] += d.kw;
+    counts[d.dow][d.hour]++;
+  });
+  
+  for (let dow = 0; dow < 7; dow++)
+    for (let h = 0; h < 24; h++)
+      if (counts[dow][h]) matrix[dow][h] /= counts[dow][h];
+  
+  const allVals = matrix.flat().filter(v=>v!=null);
+  const maxVal = Math.max(...allVals);
+  const minVal = Math.min(...allVals);
+  
+  const getColor = (val) => {
+    if (val == null) return 'var(--bg3)';
+    const t = (val - minVal) / (maxVal - minVal + 0.001);
+    if (t < 0.33) return `rgba(0,212,255,${0.2 + t*0.8})`;
+    if (t < 0.66) return `rgba(255,214,0,${0.4 + (t-0.33)*1.5})`;
+    return `rgba(255,23,68,${0.5 + (t-0.66)*1.5})`;
+  };
+  
+  let html = `<div class="heatmap-grid">`;
+  // header
+  html += `<div class="hm-label"></div>`;
+  for (let h = 0; h < 24; h++) html += `<div class="hm-label">${h}</div>`;
+  
+  for (let dow = 0; dow < 7; dow++) {
+    html += `<div class="hm-label" style="text-align:right;padding-right:4px;line-height:16px">${days[dow]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const val = matrix[dow][h];
+      const isPonta = isInPonta(h, 0, params);
+      html += `<div class="hm-cell" style="background:${getColor(val)};${isPonta?'outline:1px solid rgba(255,109,0,0.4)':''}" title="${days[dow]} ${h}h: ${val?val.toFixed(1):'—'} kW"></div>`;
+    }
+  }
+  html += `</div>`;
+  html += `<div style="display:flex;gap:8px;margin-top:8px;align-items:center;font-family:var(--mono);font-size:10px;color:var(--text3)">
+    <div style="width:12px;height:12px;background:rgba(0,212,255,0.5);border-radius:2px"></div>Baixo
+    <div style="width:12px;height:12px;background:rgba(255,214,0,0.7);border-radius:2px"></div>Médio
+    <div style="width:12px;height:12px;background:rgba(255,23,68,0.9);border-radius:2px"></div>Alto
+    <div style="width:12px;height:12px;background:transparent;border:1px solid rgba(255,109,0,0.5);border-radius:2px"></div>Horário de Ponta
+  </div>`;
+  
+  container.innerHTML = html;
+}
+
+// ============================================================
+// HEATMAP → CANVAS (para exportação em PDF)
+// Desenha a mesma matriz hora×dia-da-semana num <canvas> oculto
+// usando a Canvas 2D API, possibilitando toDataURL() para o jsPDF.
+// ============================================================
+function buildHeatmapCanvas(params) {
+  const canvas = document.getElementById('heatmap-canvas-pdf');
+  if (!canvas || !rawDataHour.length) return;
+
+  const days   = ['Dom','Seg','Ter','Qua','Qui','Sex','Sab'];
+  const hours  = Array.from({length: 24}, (_, i) => i);
+
+  // ── Monta a matriz avg kW [dow][hour] ─────────────────────────────────────
+  const matrix = Array.from({length: 7}, () => Array(24).fill(null));
+  const counts = Array.from({length: 7}, () => Array(24).fill(0));
+
+  rawDataHour.forEach(d => {
+    if (matrix[d.dow][d.hour] === null) matrix[d.dow][d.hour] = 0;
+    matrix[d.dow][d.hour] += d.kw;
+    counts[d.dow][d.hour]++;
+  });
+  for (let dow = 0; dow < 7; dow++)
+    for (let h = 0; h < 24; h++)
+      if (counts[dow][h]) matrix[dow][h] /= counts[dow][h];
+
+  const allVals = matrix.flat().filter(v => v !== null);
+  if (!allVals.length) return;
+  const maxVal = Math.max(...allVals);
+  const minVal = Math.min(...allVals);
+
+  // ── Paleta de cores (mesma lógica do heatmap HTML) ────────────────────────
+  const getColor = (val) => {
+    if (val === null) return 'rgba(20,27,45,1)';
+    const t = (val - minVal) / (maxVal - minVal + 0.001);
+    if (t < 0.33) {
+      const a = 0.25 + t * 0.8;
+      return `rgba(0,212,255,${a.toFixed(2)})`;
+    }
+    if (t < 0.66) {
+      const a = 0.45 + (t - 0.33) * 1.5;
+      return `rgba(255,214,0,${Math.min(a, 1).toFixed(2)})`;
+    }
+    const a = 0.55 + (t - 0.66) * 1.5;
+    return `rgba(255,23,68,${Math.min(a, 1).toFixed(2)})`;
+  };
+
+  // ── Dimensões do canvas ───────────────────────────────────────────────────
+  const labelColW = 36;    // largura da coluna de labels (dias)
+  const cellW     = 34;    // largura de cada célula (hora)
+  const cellH     = 24;    // altura de cada linha (dia)
+  const headerH   = 22;    // altura do cabeçalho de horas
+  const legendH   = 28;    // altura da legenda inferior
+  const padH      = 8;     // padding horizontal extra direita
+  const padV      = 8;     // padding vertical superior
+
+  const totalW = labelColW + 24 * cellW + padH;
+  const totalH = padV + headerH + 7 * cellH + legendH;
+
+  canvas.width  = totalW;
+  canvas.height = totalH;
+
+  const ctx = canvas.getContext('2d');
+
+  // ── Fundo branco (para o PDF com fundo claro) ─────────────────────────────
+  ctx.fillStyle = '#f5f8fc';
+  ctx.fillRect(0, 0, totalW, totalH);
+
+  // ── Cabeçalho: rótulos de horas ───────────────────────────────────────────
+  ctx.font = 'bold 10px Arial, sans-serif';
+  ctx.fillStyle = '#546e7a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let h = 0; h < 24; h++) {
+    const x = labelColW + h * cellW + cellW / 2;
+    const y = padV + headerH / 2;
+    ctx.fillText(String(h) + 'h', x, y);
+  }
+
+  // ── Células + rótulos de dias ─────────────────────────────────────────────
+  for (let dow = 0; dow < 7; dow++) {
+    const rowY = padV + headerH + dow * cellH;
+
+    // Rótulo do dia
+    ctx.font = 'bold 10px Arial, sans-serif';
+    ctx.fillStyle = '#546e7a';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(days[dow], labelColW - 4, rowY + cellH / 2);
+
+    for (let h = 0; h < 24; h++) {
+      const val = matrix[dow][h];
+      const cellX = labelColW + h * cellW;
+
+      // Célula colorida
+      ctx.fillStyle = getColor(val);
+      ctx.fillRect(cellX + 1, rowY + 1, cellW - 2, cellH - 2);
+
+      // Borda de horário de ponta (laranja semi-transparente)
+      if (isInPonta(h, 0, params)) {
+        ctx.strokeStyle = 'rgba(255,109,0,0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cellX + 1, rowY + 1, cellW - 2, cellH - 2);
+      }
+
+      // Valor em texto (se célula larga o suficiente)
+      if (val !== null) {
+        ctx.font = '8px Arial, sans-serif';
+        ctx.fillStyle = 'rgba(10,14,26,0.75)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val.toFixed(0), cellX + cellW / 2, rowY + cellH / 2);
+      }
+    }
+  }
+
+  // ── Legenda ───────────────────────────────────────────────────────────────
+  const legY  = padV + headerH + 7 * cellH + 8;
+  const swSize = 12;
+  const items = [
+    { color: 'rgba(0,212,255,0.6)',  label: 'Baixo' },
+    { color: 'rgba(255,214,0,0.75)', label: 'Medio' },
+    { color: 'rgba(255,23,68,0.85)', label: 'Alto'  },
+    { color: 'transparent',          label: 'Hor. Ponta', border: 'rgba(255,109,0,0.7)' },
+  ];
+  let legX = labelColW;
+  ctx.font = '9px Arial, sans-serif';
+  ctx.textBaseline = 'middle';
+  items.forEach(item => {
+    ctx.fillStyle = item.color;
+    ctx.fillRect(legX, legY, swSize, swSize);
+    if (item.border) {
+      ctx.strokeStyle = item.border;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(legX, legY, swSize, swSize);
+    }
+    ctx.fillStyle = '#546e7a';
+    ctx.textAlign = 'left';
+    ctx.fillText(item.label, legX + swSize + 4, legY + swSize / 2);
+    legX += swSize + 4 + ctx.measureText(item.label).width + 16;
+  });
+}
+
+// ============================================================
+// RENDER: PEAK SHAVING
+// ============================================================
+function renderPeakShaving(ps, params) {
+  if (!ps || !ps.timelineData || ps.timelineData.length === 0) {
+    console.warn('[BESS] renderPeakShaving: sem dados');
+    return;
+  }
+  document.getElementById('ps-no-data').style.display = 'none';
+  document.getElementById('ps-content').style.display = 'block';
+  
+  document.getElementById('ps-limite-badge').textContent = `Limite: ${formatNumber(ps.limite)} kW`;
+  
+  document.getElementById('ps-kpis').innerHTML = `
+    ${kpiCard('Pico Máximo (15min)', formatNumber(ps.maxPico), 'kW', 'red', `Excedente: ${formatNumber(ps.maxExc)} kW`)}
+    ${kpiCard('Intervalos Acima Limite', ps.freq.toLocaleString(), '', 'orange', `${ps.pctFreq.toFixed(1)}% do total`)}
+    ${kpiCard('Energia Total Excedente', formatNumber(ps.energiaShaving), 'kWh', 'yellow', 'Para shaving total')}
+    ${kpiCard('Potência PCS Necessária', formatNumber(ps.pcsPotencia), 'kW', 'purple', 'Power Conversion System')}
+    ${kpiCard('Pior Dia (energia exc.)', formatNumber(ps.piorDiaEnergy), 'kWh', 'red', ps.pioresDias[0]?.dateStr || '—')}
+  `;
+  
+  // Chart linha 15min (sample)
+  const step = Math.max(1, Math.floor(ps.timelineData.length/600));
+  const sampled = ps.timelineData.filter((_,i)=>i%step===0);
+  
+  destroyChart('chart-ps-linha');
+  safeChart('chart-ps-linha', {
+    type: 'line',
+    data: {
+      labels: sampled.map(d=>d.dateStr+' '+d.timeStr),
+      datasets: [
+        { label: 'Demanda 15min (kW)', data: sampled.map(d=>d.kw), borderColor: '#00d4ff', borderWidth: 1, pointRadius: 0, fill: false },
+        { label: 'Limite de Shaving', data: sampled.map(()=>ps.limite), borderColor: '#ff1744', borderDash:[6,3], borderWidth: 2, pointRadius: 0 },
+        { label: 'Demanda Contratada', data: sampled.map(()=>params.demandaContratada), borderColor: '#ffd600', borderDash:[3,3], borderWidth: 1, pointRadius: 0 }
+      ]
+    },
+    options: chartOpts({ yLabel: 'kW', interaction: { mode: 'index', intersect: false } })
+  });
+  
+  // Excedentes
+  const _excComExc = ps.excedentes.filter(d=>d.exc>0);
+  const _excStep = Math.max(1, Math.floor(_excComExc.length / 300));
+  const excSampled = _excComExc.filter((_,i) => i % _excStep === 0);
+  destroyChart('chart-ps-excedente');
+  safeChart('chart-ps-excedente', {
+    type: 'bar',
+    data: {
+      labels: excSampled.map(d=>d.dateStr+' '+d.timeStr),
+      datasets: [{ label: 'Excedente (kW)', data: excSampled.map(d=>d.exc), backgroundColor: '#ff174488', borderColor: '#ff1744', borderWidth: 1 }]
+    },
+    options: chartOpts({ yLabel: 'kW excedente' })
+  });
+  
+  // Top picos table
+  document.getElementById('ps-top-picos').innerHTML = ps.topPicos.map((d,i) => {
+    const cumEnergy = ps.topPicos.slice(0,i+1).reduce((a,p)=>a+p.exc*0.25,0);
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${d.dateStr} ${d.timeStr}</td>
+      <td class="num alert-cell">${formatNumber(d.kw, 2)}</td>
+      <td class="num warn-cell">${formatNumber(d.exc, 2)}</td>
+      <td class="num">${formatNumber(cumEnergy, 2)}</td>
+    </tr>`;
+  }).join('');
+  
+  document.getElementById('ps-piores-dias').innerHTML = ps.pioresDias.slice(0,20).map((d,i) => `<tr>
+    <td>${i+1}</td>
+    <td>${d.dateStr}</td>
+    <td class="num alert-cell">${formatNumber(d.pico, 1)}</td>
+    <td class="num warn-cell">${formatNumber(d.energiaExc, 2)} kWh</td>
+    <td class="num">${d.count}</td>
+  </tr>`).join('');
+  
+  // PCS panel
+  document.getElementById('ps-pcs').innerHTML = `
+    ${kpiCard('PCS Potência Mínima', formatNumber(ps.pcsPotencia), 'kW', 'red', 'Pior caso (maior excedente pontual)')}
+    ${kpiCard('Energia Pior Dia', formatNumber(ps.piorDiaEnergy), 'kWh', 'orange', 'Para dimensionar capacidade')}
+    ${kpiCard('Dias com Excedente', ps.nDiasComExcedente, 'dias', 'yellow', 'Acionamentos de BESS')}
+    ${kpiCard('Energia Total (período)', formatNumber(ps.energiaShaving), 'kWh', 'purple', 'Soma de todos excedentes')}
+  `;
+}
+
+// ============================================================
+// RENDER: LOAD SHIFTING
+// ============================================================
+function renderLoadShift(ls, params) {
+  if (!ls || !ls.days || ls.days.length === 0) {
+    console.warn('[BESS] renderLoadShift: sem dados de ponta');
+    document.getElementById('ls-no-data').style.display = 'block';
+    document.getElementById('ls-no-data').textContent = 'Nenhum dado de horário de ponta encontrado. Verifique os parâmetros.';
+    return;
+  }
+  document.getElementById('ls-no-data').style.display = 'none';
+  document.getElementById('ls-content').style.display = 'block';
+  
+  document.getElementById('ls-kpis').innerHTML = `
+    ${kpiCard('Energia Média/Dia Ponta', formatNumber(ls.avgDaily), 'kWh', 'orange', `Desvio: ±${formatNumber(ls.stdDev, 1)} kWh`)}
+    ${kpiCard('Energia Pior Dia Ponta', formatNumber(ls.maxDaily), 'kWh', 'red', 'Dimensionamento conservador')}
+    ${kpiCard('Energia Mín/Dia Ponta', formatNumber(ls.minDaily), 'kWh', 'green', 'Dia de menor consumo')}
+    ${kpiCard('Total Energia Ponta', formatNumber(ls.totalPontaKWH/1000, 1), 'MWh', 'purple', 'Período analisado')}
+  `;
+  
+  const stepD = Math.max(1, Math.floor(ls.days.length/300));
+  destroyChart('chart-ls-diario');
+  safeChart('chart-ls-diario', {
+    type: 'bar',
+    data: {
+      labels: ls.days.filter((_,i)=>i%stepD===0).map(d=>d.dateStr),
+      datasets: [
+        { label: 'kWh/dia na Ponta', data: ls.days.filter((_,i)=>i%stepD===0).map(d=>d.kwh), backgroundColor: '#ff6d0066', borderColor: '#ff6d00', borderWidth: 1 },
+        { label: 'Média', data: ls.days.filter((_,i)=>i%stepD===0).map(()=>ls.avgDaily), borderColor: '#ffd600', borderDash:[4,4], borderWidth: 1.5, type: 'line', pointRadius: 0 }
+      ]
+    },
+    options: chartOpts({ yLabel: 'kWh' })
+  });
+  
+  destroyChart('chart-ls-perfil');
+  safeChart('chart-ls-perfil', {
+    type: 'bar',
+    data: {
+      labels: ls.avgHour.map(h=>h.h+'h'),
+      datasets: [
+        { label: 'Hora na Ponta', data: ls.avgHour.map(h=>h.ponta), backgroundColor: '#ff6d0088', borderColor: '#ff6d00', borderWidth: 1 },
+        { label: 'Hora Fora Ponta', data: ls.avgHour.map(h=>h.fp), backgroundColor: '#00d4ff33', borderColor: '#00d4ff', borderWidth: 1 }
+      ]
+    },
+    options: chartOpts({ yLabel: 'kW médio', stacked: false })
+  });
+  
+  document.getElementById('ls-piores-dias').innerHTML = ls.pioresDias.map((d,i) => `<tr>
+    <td>${i+1}</td>
+    <td>${d.dateStr}</td>
+    <td class="num warn-cell">${formatNumber(d.kwh, 2)}</td>
+    <td class="num">${formatCurrency(d.kwh * params.tarifaPonta)}</td>
+    <td><span class="badge badge-ponta">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.dt.getDay()]}</span></td>
+  </tr>`).join('');
+  
+  const months = Object.keys(ls.monthly).sort();
+  const monthLabels = months.map(m => {
+    const [y,mo] = m.split('-');
+    return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][parseInt(mo)-1] + '/' + y.slice(2);
+  });
+  
+  destroyChart('chart-ls-mensal');
+  safeChart('chart-ls-mensal', {
+    type: 'bar',
+    data: {
+      labels: monthLabels,
+      datasets: [
+        { label: 'kWh Ponta/mês', data: months.map(m=>ls.monthly[m]?.kwh||0), backgroundColor: '#ff6d0066', borderColor: '#ff6d00', borderWidth: 1 },
+        { label: 'Dias Ponta', data: months.map(m=>ls.monthly[m]?.count||0), backgroundColor: '#7c4dff44', borderColor: '#7c4dff', borderWidth: 1, yAxisID: 'y2', type: 'line', pointRadius: 3 }
+      ]
+    },
+    options: chartOptsMultiAxis({ y1: 'kWh', y2: 'Dias' })
+  });
+}
+
+// ============================================================
+// RENDER: BESS
+// ============================================================
+function renderBESS(bess, params) {
+  document.getElementById('bess-no-data').style.display = 'none';
+  document.getElementById('bess-content').style.display = 'block';
+  
+  const arb = bess.arbitragem;
+  const ps = bess.peakShaving;
+  
+  document.getElementById('bess-arbitragem').innerHTML = `
+    <div class="grid-2 mb-16">
+      ${kpiCard('Energia Média (capacidade)', formatNumber(arb.eBat_media), 'kWh', 'green', 'Cenário típico')}
+      ${kpiCard('Energia Pior Caso', formatNumber(arb.eBat_pior), 'kWh', 'yellow', 'Dimensionamento conservador')}
+    </div>
+    <table class="data-table">
+      <tr><th>Parâmetro</th><th class="num">Médio</th><th class="num">Pior Caso</th></tr>
+      <tr><td>Energia necessária (útil)</td><td class="num">${formatNumber(arb.energiaMedia)} kWh</td><td class="num">${formatNumber(arb.energiaPior)} kWh</td></tr>
+      <tr><td>Capacidade bateria (E_bat)</td><td class="num highlight">${formatNumber(arb.eBat_media)} kWh</td><td class="num highlight">${formatNumber(arb.eBat_pior)} kWh</td></tr>
+      <tr><td>Potência PCS estimada</td><td class="num">${formatNumber(arb.pcs)} kW</td><td class="num">${formatNumber(arb.pcs)} kW</td></tr>
+      <tr><td>DoD × SoH × Eff</td><td class="num" colspan="2">${(params.dod*100).toFixed(0)}% × ${(params.soh*100).toFixed(0)}% × ${(params.effGlobal*100).toFixed(1)}%</td></tr>
+      ${params.capex > 0 ? `<tr><td>CAPEX estimado</td><td class="num">${formatCurrency(arb.capex_media)}</td><td class="num">${formatCurrency(arb.capex_pior)}</td></tr>` : ''}
+      <tr><td>Economia no período analisado</td><td class="num" colspan="2">${formatCurrency(arb.economia_periodo)}</td></tr>
+      <tr><td>Economia anualizada estimada</td><td class="num highlight" colspan="2">${formatCurrency(arb.economia_anual)}</td></tr>
+    </table>
+    <div class="alert alert-info mt-12">
+      E_bat = E_util / (DoD × SoH × η_global)<br>
+      = ${formatNumber(arb.energiaPior)} / (${(params.dod*100).toFixed(0)}% × ${(params.soh*100).toFixed(0)}% × ${(params.effGlobal*100).toFixed(1)}%) = <strong>${formatNumber(arb.eBat_pior)} kWh</strong>
+    </div>
+    <div class="alert alert-info mt-8">
+      PCS arbitragem = maior entre média da ponta, pior dia/duração e maior hora na ponta:<br>
+      média: <strong>${formatNumber(arb.pcsDetalhe?.media || 0)} kW</strong> | pior dia/3h: <strong>${formatNumber(arb.pcsDetalhe?.piorDia || 0)} kW</strong> | maior hora: <strong>${formatNumber(arb.pcsDetalhe?.horaMaxima || 0)} kW</strong>
+    </div>
+  `;
+  
+  document.getElementById('bess-shaving').innerHTML = `
+    <div class="grid-2 mb-16">
+      ${kpiCard('Energia Pior Dia (capacidade)', formatNumber(ps.eBat_pior), 'kWh', 'orange', 'Dimensionamento conservador')}
+      ${kpiCard('Potência PCS Necessária', formatNumber(ps.pcs), 'kW', 'red', 'Maior excedente pontual')}
+    </div>
+    <table class="data-table">
+      <tr><th>Parâmetro</th><th class="num">Médio</th><th class="num">Pior Caso</th></tr>
+      <tr><td>Energia excedente (útil)</td><td class="num">${formatNumber(ps.energiaMedia)} kWh</td><td class="num">${formatNumber(ps.energiaPior)} kWh</td></tr>
+      <tr><td>Capacidade bateria (E_bat)</td><td class="num highlight">${formatNumber(ps.eBat_media)} kWh</td><td class="num highlight">${formatNumber(ps.eBat_pior)} kWh</td></tr>
+      <tr><td>Potência PCS mínima</td><td class="num highlight" colspan="2">${formatNumber(ps.pcs)} kW</td></tr>
+      <tr><td>DoD × SoH × Eff</td><td class="num" colspan="2">${(params.dod*100).toFixed(0)}% × ${(params.soh*100).toFixed(0)}% × ${(params.effGlobal*100).toFixed(1)}%</td></tr>
+      ${params.capex > 0 ? `<tr><td>CAPEX estimado</td><td class="num">${formatCurrency(ps.capex_media)}</td><td class="num">${formatCurrency(ps.capex_pior)}</td></tr>` : ''}
+      <tr><td>Economia no período analisado</td><td class="num" colspan="2">${formatCurrency(ps.economia_periodo)}</td></tr>
+      <tr><td>Economia anualizada estimada</td><td class="num highlight" colspan="2">${formatCurrency(ps.economia_anual)}</td></tr>
+    </table>
+    <div class="alert alert-warn mt-12">
+      ⚡ Potência PCS = maior excedente pontual (base 15min) = <strong>${formatNumber(ps.pcs)} kW</strong><br>
+      NÃO calculado por média horária — precisão real!
+    </div>
+  `;
+  
+  // ── Comparative chart: 5 scenarios ────────────────────────────────────────
+  const hib  = bess.hibrido;
+  const hibC = bess.hibridoConservador;
+  const backup = bess.backup || { ativo:false, eBat:0, pcs:0 };
+  const rec = bess.recomendado || hib;
+  const val = bess.validadoSOC || {};
+  const finalSOC = socValidationApproved(val) ? val : rec;
+  destroyChart('chart-bess-comp');
+  safeChart('chart-bess-comp', {
+    type: 'bar',
+    data: {
+      labels: [
+        'Arbitragem (médio)', 'Arbitragem (pior caso)',
+        'Peak Shaving (pior dia)',
+        'Híbrido Real (diário)', 'Back-up', 'Preliminar', 'Validado SOC'
+      ],
+      datasets: [{
+        label: 'Capacidade (kWh)',
+        data: [arb.eBat_media, arb.eBat_pior, ps.eBat_pior, hib.eBat, backup.eBat || 0, rec.eBat || 0, finalSOC.eBat || rec.eBat || 0],
+        backgroundColor: ['#00d4ff44','#00d4ff88','#ff6d0066','#00e67699','#ffd60055','#7c4dff88','#00e676cc'],
+        borderColor:     ['#00d4ff',  '#00d4ff',  '#ff6d00',  '#00e676',  '#ffd600',  '#7c4dff', '#00e676'],
+        borderWidth: 2,
+      }],
+    },
+    options: chartOpts({ yLabel: 'kWh', indexAxis: 'y' }),
+  });
+
+  // ── Financial summary ───────────────────────────────────────────────────────
+  let financHtml = '';
+  if (params.capex > 0) {
+    const paybackArb  = arb.economia_anual > 0 ? arb.capex_pior  / arb.economia_anual  : null;
+    const paybackPS   = ps.economia_anual  > 0 ? ps.capex_pior   / ps.economia_anual   : null;
+    const paybackHib  = hib.economia_anual > 0 ? hib.capex       / hib.economia_anual  : null;
+    const paybackHibC = hibC.economia_anual> 0 ? hibC.capex      / hibC.economia_anual : null;
+
+    financHtml = `
+      <div class="grid-4">
+        <div class="scenario-card">
+          <div class="scenario-name">💰 Arbitragem (pior caso)</div>
+          ${scenRow('Capacidade bat.', formatNumber(arb.eBat_pior) + ' kWh')}
+          ${scenRow('CAPEX est.', formatCurrency(arb.capex_pior))}
+          ${scenRow('Economia período', formatCurrency(arb.economia_periodo))}
+          ${scenRow('Economia anualizada', formatCurrency(arb.economia_anual))}
+          ${scenRow('Payback simples', paybackArb ? paybackArb.toFixed(1) + ' anos' : 'N/A')}
+        </div>
+        <div class="scenario-card">
+          <div class="scenario-name">⚡ Peak Shaving (pior caso)</div>
+          ${scenRow('Capacidade bat.', formatNumber(ps.eBat_pior) + ' kWh')}
+          ${scenRow('CAPEX est.', formatCurrency(ps.capex_pior))}
+          ${scenRow('Economia período', formatCurrency(ps.economia_periodo))}
+          ${scenRow('Economia anualizada', formatCurrency(ps.economia_anual))}
+          ${scenRow('Payback simples', paybackPS ? paybackPS.toFixed(1) + ' anos' : 'N/A')}
+        </div>
+        <div class="scenario-card recommended">
+          <div class="scenario-name">🔋 Híbrido — Ciclo Diário Real</div>
+          ${scenRow('Capacidade bat.', formatNumber(hib.eBat) + ' kWh')}
+          ${scenRow('Energia útil pior dia', formatNumber(hib.energiaUtil) + ' kWh')}
+          ${scenRow('Pior dia', hib.piorDia || '—')}
+          ${hib.piorDiaDetalhe ? scenRow('↳ Ponta + Shaving', formatNumber(hib.piorDiaDetalhe.energiaPonta,1) + ' + ' + formatNumber(hib.piorDiaDetalhe.energiaShaving,1) + ' kWh') : ''}
+          ${scenRow('CAPEX est.', formatCurrency(hib.capex))}
+          ${scenRow('Economia período', formatCurrency(hib.economia_periodo))}
+          ${scenRow('Economia anualizada', formatCurrency(hib.economia_anual))}
+          ${scenRow('Payback simples', paybackHib ? paybackHib.toFixed(1) + ' anos' : 'N/A')}
+        </div>
+        <div class="scenario-card">
+          <div class="scenario-name">🛡️ Conservador Extremo</div>
+          <div class="kpi-sub" style="margin-bottom:8px;color:var(--text3);font-size:10px">Soma dos piores casos de dias diferentes</div>
+          ${scenRow('Capacidade bat.', formatNumber(hibC.eBat) + ' kWh')}
+          ${scenRow('CAPEX est.', formatCurrency(hibC.capex))}
+          ${scenRow('Economia período', formatCurrency(hibC.economia_periodo))}
+          ${scenRow('Economia anualizada', formatCurrency(hibC.economia_anual))}
+          ${scenRow('Payback simples', paybackHibC ? paybackHibC.toFixed(1) + ' anos' : 'N/A')}
+        </div>
+      </div>
+      <div class="grid-3 mt-16">
+        <div class="scenario-card ${backup.ativo ? '' : ''}">
+          <div class="scenario-name">🔌 Back-up operacional ${backup.ativo ? '' : '(não ativado)'}</div>
+          ${scenRow('Potência crítica', backup.ativo ? formatNumber(backup.potenciaKW) + ' kW' : '—')}
+          ${scenRow('Duração', backup.ativo ? formatNumber(backup.duracaoH) + ' h' : '—')}
+          ${scenRow('Energia útil c/ margem', backup.ativo ? formatNumber(backup.energiaUtil) + ' kWh' : '—')}
+          ${scenRow('Bateria nominal', backup.ativo ? formatNumber(backup.eBat) + ' kWh' : '—')}
+          ${scenRow('PCS mínimo', backup.ativo ? formatNumber(backup.pcs) + ' kW' : '—')}
+          ${backup.ativo && params.capex > 0 ? scenRow('CAPEX referência', formatCurrency(backup.capex)) : ''}
+        </div>
+        <div class="scenario-card">
+          <div class="scenario-name">🏁 BESS preliminar técnico</div>
+          ${scenRow('Bateria preliminar', formatNumber(rec.eBat) + ' kWh')}
+          ${scenRow('PCS preliminar', formatNumber(rec.pcs) + ' kW')}
+          ${scenRow('Critério energia', rec.criterioEnergia || '—')}
+          ${scenRow('Critério PCS', rec.criterioPCS || '—')}
+          ${params.capex > 0 ? scenRow('CAPEX referência', formatCurrency(rec.capex)) : ''}
+          ${scenRow('Back-up atendido?', rec.statusBackup || (rec.backupAtivo ? (rec.atendeBackup ? 'Sim' : 'Não') : 'Não aplicado'))}
+        </div>
+        <div class="scenario-card recommended">
+          <div class="scenario-name">✅ BESS validado por SOC</div>
+          ${scenRow('Status', val.status || '—')}
+          ${scenRow('Bateria validada', formatNumber((val.eBat || rec.eBat)) + ' kWh')}
+          ${scenRow('PCS validado', formatNumber((val.pcs || rec.pcs)) + ' kW')}
+          ${val.pcsSugerido ? scenRow('PCS sugerido', formatNumber(val.pcsSugerido) + ' kW') : ''}
+          ${scenRow('Incremento vs preliminar', formatNumber((val.incrementoPct || 0) * 100, 1) + '%')}
+          ${params.capex > 0 ? scenRow('CAPEX validado', formatCurrency((val.capex || rec.capex || 0))) : ''}
+          ${scenRow('Critério', val.criterio || 'Simulação SOC não executada')}
+        </div>
+      </div>
+      ${renderSOCValidationSummary(bess.validadoSOC, bess.recomendado)}
+      ${renderOperationalDispatchSummary((bess.validadoSOC && bess.validadoSOC.operacional) || bess.operacional)}
+      <div class="alert alert-info mt-12">
+        🔋 <strong>Híbrido Real:</strong> max(ponta×cobertura + shaving) dia a dia — reflete operação real com 1 ciclo/dia.<br>
+        🔌 <strong>Back-up:</strong> entra apenas como critério técnico mínimo. Não entra no ROI e não considera reserva simultânea obrigatória após arbitragem.<br>
+        🛡️ <strong>Conservador Extremo:</strong> soma dos piores dias individuais de cada função — pode superdimensionar.
+      </div>
+      <div class="alert alert-warn mt-8">
+        ⚠️ Economia anualizada separada por critério:<br>
+        • Arbitragem: somente dias tarifários de ponta válidos (${bess.periodo?.diasPontaPeriodo || '-'} dias no período × fator ${formatNumber(bess.periodo?.fatorAnualizacaoArbitragem || 1, 3)}).<br>
+        • Peak shaving: todos os dias corridos da memória (${formatNumber(bess.periodo?.diasCorridos || 0, 0)} dias × fator ${formatNumber(bess.periodo?.fatorAnualizacaoPeakShaving || 1, 3)}).<br>
+        Análise financeira simplificada. CAPEX real depende de fornecedor, tecnologia (Li-ion, LFP), PCS, BMS, instalação e impostos.
+      </div>
+    `;
+  } else {
+    financHtml = `<div class="alert alert-info">Configure o CAPEX (R$/kWh) na aba Parâmetros para habilitar análise financeira.</div>`;
+  }
+  document.getElementById('bess-financeiro').innerHTML = financHtml;
+}
+
+
+function renderSOCValidationSummary(val, rec) {
+  if (!val || !val.ativo) {
+    return `<div class="alert alert-warn mt-16">✅ Validação SOC não executada: ${val?.motivo || 'sem dados suficientes.'}</div>`;
+  }
+  const cls = val.status === 'Aprovado' ? 'alert-ok' : (val.status && val.status.startsWith('Redimensionado') ? 'alert-info' : 'alert-warn');
+  const bateriaPre = rec?.eBat || 0;
+  const bateriaVal = val.eBat || bateriaPre;
+  return `
+    <div class="alert ${cls} mt-16">
+      ✅ <strong>Resultado validado por SOC:</strong> ${val.status}.<br>
+      Bateria preliminar: <strong>${formatNumber(bateriaPre)} kWh</strong> → Bateria validada: <strong>${formatNumber(bateriaVal)} kWh</strong>.
+      Incremento: <strong>${formatNumber((val.incrementoPct || 0) * 100, 1)}%</strong>.<br>
+      ${val.motivo || ''}
+    </div>
+  `;
+}
+
+
+function renderOperationalDispatchSummary(op) {
+  if (!op || !op.ativo) {
+    return `<div class="alert alert-warn mt-16">🧭 Simulação operacional SOC não executada: ${op?.motivo || 'sem dados suficientes.'}</div>`;
+  }
+
+  const falhaClass = op.diasComFalhaCount > 0 ? 'alert-warn' : 'alert-ok';
+  const falhaMsg = op.diasComFalhaCount > 0
+    ? `Atenção: houve limitação de SOC/PCS em ${op.diasComFalhaCount} dia(s). Primeiros dias: ${(op.diasComFalha || []).slice(0,5).join(', ') || '—'}.`
+    : 'Despacho simulado sem insuficiência de SOC/PCS para os critérios configurados.';
+
+  return `
+    <div class="panel mt-16">
+      <div class="panel-header" style="background:rgba(124,77,255,0.08);border-bottom-color:var(--purple)">
+        <span class="panel-title" style="color:var(--purple)">🧭 Simulação Operacional do BESS — SOC 15min</span>
+      </div>
+      <div class="panel-body">
+        <div class="grid-4 mb-16">
+          ${kpiCard('SOC mínimo atingido', (op.socMinAtingidoPct*100).toFixed(1), '%', op.diasComFalhaCount ? 'yellow' : 'green', `mínimo operacional: ${(op.socMinPct*100).toFixed(1)}%`)}
+          ${kpiCard('Demanda pós-BESS', formatNumber(op.gridMaxDepois), 'kW', op.gridMaxDepois > 0 ? 'purple' : 'accent', `antes: ${formatNumber(op.gridMaxAntes)} kW`)}
+          ${kpiCard('Descarga total', formatNumber(op.energiaDescargaAC), 'kWh', 'accent', `ciclos eq.: ${formatNumber(op.ciclosEquivalentesPeriodo,2)} no período`)}
+          ${kpiCard('Economia simulada', formatCurrency(op.economiaTotalAnual), '', 'green', 'anualizada por operação')}
+        </div>
+        <div class="grid-2">
+          <div>
+            <table class="data-table">
+              <tr><th>Indicador operacional</th><th class="num">Valor</th></tr>
+              <tr><td>Bateria nominal simulada</td><td class="num highlight">${formatNumber(op.eBatNominal)} kWh</td></tr>
+              <tr><td>PCS carga / descarga</td><td class="num">${formatNumber(op.pcsCargaMax)} / ${formatNumber(op.pcsDescargaMax)} kW</td></tr>
+              <tr><td>SOC inicial / final</td><td class="num">${(op.socInicialPct*100).toFixed(1)}% / ${(op.socFinalPct*100).toFixed(1)}%</td></tr>
+              <tr><td>SOC alvo antes da ponta</td><td class="num">${(op.socAlvoPct*100).toFixed(1)}%</td></tr>
+              <tr><td>Reserva backup bloqueada</td><td class="num">${formatNumber(op.reservaBackupNominal)} kWh nominais</td></tr>
+              <tr><td>Energia não atendida por SOC/PCS</td><td class="num ${op.energiaNaoAtendidaAC>0?'warn-cell':''}">${formatNumber(op.energiaNaoAtendidaAC)} kWh</td></tr>
+            </table>
+          </div>
+          <div>
+            <table class="data-table">
+              <tr><th>Energia e economia simulada</th><th class="num">Valor</th></tr>
+              <tr><td>Energia FV estimada/medida</td><td class="num">${formatNumber(op.energiaFVGeradaAC || 0)} kWh</td></tr>
+              <tr><td>Energia carregada da rede</td><td class="num">${formatNumber(op.energiaCargaRedeAC)} kWh</td></tr>
+              <tr><td>Energia carregada de FV</td><td class="num">${formatNumber(op.energiaCargaFVAC)} kWh</td></tr>
+              <tr><td>Excedente FV injetado</td><td class="num">${formatNumber(op.energiaFVInjetadaAC)} kWh</td></tr>
+              <tr><td>Energia evitada na ponta</td><td class="num highlight">${formatNumber(op.energiaPontaEvitadaAC)} kWh</td></tr>
+              <tr><td>Energia usada em shaving</td><td class="num">${formatNumber(op.energiaShavingAC)} kWh</td></tr>
+              <tr><td>Economia energia no período</td><td class="num">${formatCurrency(op.economiaEnergiaPeriodo)}</td></tr>
+              <tr><td>Economia demanda no período</td><td class="num">${formatCurrency(op.economiaDemandaPeriodo)}</td></tr>
+              <tr><td>Economia total anualizada</td><td class="num highlight">${formatCurrency(op.economiaTotalAnual)}</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="alert ${falhaClass} mt-12">${falhaMsg}</div>
+        <div class="alert alert-info mt-8">
+          Método: ${op.metodo}<br>
+          FV: quando a estimativa simplificada estiver ativa, o excedente estimado carrega a bateria antes da rede. Sem FV estimado/importado, a recarga ocorre pela rede conforme janela configurada.
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function scenRow(k, v) { return `<div class="scenario-row"><span>${k}</span><span>${v}</span></div>`; }
+
+// ============================================================
+// RENDER: CENARIOS
+// ============================================================
+function renderCenarios(cen, params) {
+  document.getElementById('cen-no-data').style.display = 'none';
+  document.getElementById('cen-content').style.display = 'block';
+  
+  const l = params.limiteShaving;
+  
+  // Helper: extract eBat and pcs regardless of which field name the object uses
+  const getEBat = d => d.eBat ?? d.eBat_pior ?? 0;
+  const getUtil = d => d.energia ?? d.energiaUtil ?? d.energiaPior ?? 0;
+  const getPCS  = d => d.pcs ?? 0;
+  const getCAPEX= d => d.capex ?? d.capex_pior ?? 0;
+
+  const cards = [
+    {
+      name: 'Shaving Total',
+      sub:  `Limite: ${formatNumber(l)} kW`,
+      data: cen.shavingTotal,
+      badge: '',
+    },
+    {
+      name: `Shaving +10% Limite`,
+      sub:  `Limite: ${formatNumber(l*1.1)} kW`,
+      data: cen.shavingP110,
+      badge: '',
+    },
+    {
+      name: `Shaving +20% Limite`,
+      sub:  `Limite: ${formatNumber(l*1.2)} kW`,
+      data: cen.shavingP120,
+      badge: '',
+    },
+    {
+      name: 'Arbitragem Pura',
+      sub:  'Load shifting ponta',
+      data: cen.arbitragemPura,
+      badge: '',
+    },
+    {
+      name: '🔋 Híbrido — Ciclo Diário Real',
+      sub:  `Pior dia: ${cen.hibrido.piorDia || '—'}`,
+      data: cen.hibrido,
+      badge: 'recommended',
+    },
+    {
+      name: '🛡️ Conservador Extremo',
+      sub:  'Soma de piores casos isolados',
+      data: cen.hibridoConservador,
+      badge: '',
+    },
+  ];
+
+  document.getElementById('cenarios-grid').style.gridTemplateColumns = 'repeat(3, 1fr)';
+  document.getElementById('cenarios-grid').innerHTML = cards.map(c => `
+    <div class="scenario-card ${c.badge}">
+      <div class="scenario-name">${c.name}</div>
+      <div class="kpi-sub" style="margin-bottom:12px;color:var(--text3)">${c.sub}</div>
+      ${scenRow('E_util necessária',  formatNumber(getUtil(c.data))  + ' kWh')}
+      ${scenRow('Capacidade bateria', formatNumber(getEBat(c.data))  + ' kWh')}
+      ${scenRow('Potência PCS',       formatNumber(getPCS(c.data))   + ' kW')}
+      ${params.capex ? scenRow('CAPEX est.', formatCurrency(getCAPEX(c.data))) : ''}
+    </div>
+  `).join('');
+
+  destroyChart('chart-cenarios');
+  safeChart('chart-cenarios', {
+    type: 'bar',
+    data: {
+      labels: cards.map(c => c.name),
+      datasets: [
+        {
+          label: 'Capacidade Bateria (kWh)',
+          data:  cards.map(c => getEBat(c.data)),
+          backgroundColor: ['#ff174455','#ff6d0055','#ffd60055','#00d4ff55','#00e67699','#7c4dff44'],
+          borderColor:     ['#ff1744',  '#ff6d00',  '#ffd600',  '#00d4ff',  '#00e676',  '#7c4dff'],
+          borderWidth: 2,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Potência PCS (kW)',
+          data:  cards.map(c => getPCS(c.data)),
+          backgroundColor: 'transparent',
+          borderColor: '#7c4dff',
+          borderWidth: 2,
+          type: 'line',
+          pointRadius: 6,
+          pointBackgroundColor: '#7c4dff',
+          yAxisID: 'y2',
+        },
+      ],
+    },
+    options: chartOptsMultiAxis({ y1: 'kWh', y2: 'kW PCS' }),
+  });
+}
+
+// ============================================================
+// CHART HELPERS
+// ============================================================
+Chart.defaults.color = '#546e7a';
+Chart.defaults.borderColor = '#2a3550';
+Chart.defaults.font.family = 'IBM Plex Mono';
+Chart.defaults.font.size = 11;
+
+function chartOpts(o={}) {
+  const opts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: o.interaction || { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#90a4ae', usePointStyle: true, boxWidth: 8, font: { family: 'IBM Plex Mono', size: 11 } } },
+      tooltip: {
+        backgroundColor: '#1e2840',
+        borderColor: '#334168',
+        borderWidth: 1,
+        titleColor: '#e8eaf6',
+        bodyColor: '#90a4ae',
+        titleFont: { family: 'IBM Plex Mono', size: 11 },
+        bodyFont: { family: 'IBM Plex Mono', size: 11 },
+        padding: 10
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#546e7a', maxTicksLimit: 8, font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#2a3550' } },
+      y: { ticks: { color: '#546e7a', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#2a3550' }, title: { display: !!o.yLabel, text: o.yLabel, color: '#546e7a' } }
+    }
+  };
+  if (o.indexAxis) opts.indexAxis = o.indexAxis;
+  if (o.stacked) { opts.scales.x.stacked = true; opts.scales.y.stacked = true; }
+  if (o.xLabel) opts.scales.x.title = { display: true, text: o.xLabel, color: '#546e7a' };
+  return opts;
+}
+
+function chartOptsMultiAxis(o={}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#90a4ae', usePointStyle: true, font: { family: 'IBM Plex Mono', size: 11 } } },
+      tooltip: { backgroundColor: '#1e2840', borderColor: '#334168', borderWidth: 1, titleColor: '#e8eaf6', bodyColor: '#90a4ae', padding: 10, titleFont: { family: 'IBM Plex Mono', size: 11 }, bodyFont: { family: 'IBM Plex Mono', size: 11 } }
+    },
+    scales: {
+      x: { ticks: { color: '#546e7a', maxTicksLimit: 8, font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#2a3550' } },
+      y: { position: 'left', ticks: { color: '#546e7a', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#2a3550' }, title: { display: true, text: o.y1 || '', color: '#546e7a' } },
+      y2: { position: 'right', ticks: { color: '#7c4dff', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { display: false }, title: { display: true, text: o.y2 || '', color: '#7c4dff' } }
+    }
+  };
+}
+
+function destroyChart(id) {
+  if (charts[id]) {
+    try { charts[id].destroy(); } catch(e) { /* ignore */ }
+    delete charts[id];
+  }
+}
+
+// safeChart: ensures canvas has dimensions before Chart.js instantiation
+// Works even when the parent .page div is display:none
+function safeChart(id, config) {
+  const canvas = document.getElementById(id);
+  if (!canvas) {
+    console.warn('[BESS] canvas not found:', id);
+    return null;
+  }
+  destroyChart(id);
+
+  // Force canvas to have pixel dimensions so Chart.js can measure it
+  const wrap = canvas.parentElement;
+  const wrapH = wrap ? (parseInt(wrap.style.height) || 240) : 240;
+  if (canvas.offsetWidth === 0) {
+    canvas.style.width  = '800px';
+    canvas.style.height = wrapH + 'px';
+  }
+
+  // Always disable animation for reliability when rendered offscreen
+  if (!config.options) config.options = {};
+  config.options.animation = false;
+  config.options.responsive = true;
+  config.options.maintainAspectRatio = false;
+
+  try {
+    const chart = new Chart(canvas, config);
+    charts[id] = chart;
+    // Reset forced dimensions — Chart.js will resize naturally on next paint
+    canvas.style.width  = '';
+    canvas.style.height = '';
+    // Remove any no-data message
+    const msg = wrap ? wrap.querySelector('.chart-no-data') : null;
+    if (msg) msg.remove();
+    return chart;
+  } catch(e) {
+    console.error('[BESS] Chart creation failed for', id, ':', e.message);
+    // Show no-data message on failure
+    if (wrap) {
+      canvas.style.display = 'none';
+      if (!wrap.querySelector('.chart-no-data')) {
+        const div = document.createElement('div');
+        div.className = 'chart-no-data no-data-msg';
+        div.textContent = 'Dados insuficientes para gerar gráfico';
+        wrap.appendChild(div);
+      }
+    }
+    return null;
+  }
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function exportCSV() {
+  if (rawData15.length === 0) { alert('Nenhum dado para exportar.'); return; }
+  const params = getParams();
+  const rows = [['DataHora','kW','kWh','Periodo','Dia_Semana','Excluido','Ponta','Excedente_kW']];
+  rawData15.forEach(d => {
+    rows.push([
+      d.dateStr + ' ' + d.timeStr,
+      d.kw.toFixed(3),
+      d.kwh.toFixed(4),
+      d.isPonta ? 'PONTA' : 'FORA_PONTA',
+      ['Dom','Seg','Ter','Qua','Qui','Sex','Sab'][d.dow],
+      d.isExcluded ? 'SIM' : 'NAO',
+      d.isPonta ? 'SIM' : 'NAO',
+      Math.max(0, d.kw - params.limiteShaving).toFixed(3)
+    ]);
+  });
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  _triggerDownload(blob, 'memoria_massa_' + _nowStamp() + '.csv');
+}
+
+function sanitizePdfText(text) {
+  // Strip emojis, dingbats, arrows, and any non-Latin-extended character
+  // Preserve: printable ASCII (0x20-0x7E) + Latin-1 Supplement (0xC0-0xFF) for accented PT chars
+  return String(text == null ? '' : text)
+    .normalize('NFD')                        // decompose accented chars
+    .replace(/[\u0300-\u036f]/g, '')         // strip combining diacritics (accents become base)
+    .normalize('NFC')                        // recompose what's left
+    .replace(/[^\x20-\x7E\xC0-\xFF]/g, '')  // remove anything outside safe Latin ranges
+    .replace(/\s+/g, ' ')                    // collapse multiple spaces
+    .trim();
+}
+
+// Convenience wrapper: sanitize both key and value
+function pdfKV(k, v) { return [sanitizePdfText(k), sanitizePdfText(String(v))]; }
+
+function exportPDF() {
+  if (!analysisResults.overview) { alert('Execute a analise primeiro.'); return; }
+  showLoading('Gerando PDF com graficos...');
+
+  // Pre-flight: make all pages visible so Chart.js canvas has real dimensions
+  const allPages = document.querySelectorAll('.page');
+  allPages.forEach(p => p.classList.add('rendering'));
+  try {
+    renderOverview(analysisResults.overview, analysisResults.params);
+    renderCurvaPage(analysisResults.params);
+    renderPeakShaving(analysisResults.peakShaving, analysisResults.params);
+    renderLoadShift(analysisResults.loadShift, analysisResults.params);
+    renderBESS(analysisResults.bess, analysisResults.params);
+    renderCenarios(analysisResults.cenarios, analysisResults.params);
+    buildHeatmapCanvas(analysisResults.params);
+  } catch(e) { console.warn('[BESS] PDF pre-render:', e.message); }
+  allPages.forEach(p => p.classList.remove('rendering'));
+
+  // Allow 400 ms for the browser to paint the re-rendered charts
+  setTimeout(() => {
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      const ov     = analysisResults.overview;
+      const ps     = analysisResults.peakShaving;
+      const ls     = analysisResults.loadShift;
+      const b      = analysisResults.bess;
+      const params = analysisResults.params;
+
+      const pageW = 210, pageH = 297, margin = 15;
+      const contentW = pageW - margin * 2;
+      let y = margin;
+
+      // ── Colour palette ────────────────────────────────────────────────────
+      const C = {
+        coverBg:      [15, 21, 37],
+        coverAccent:  [0, 180, 220],
+        coverSub:     [144, 164, 174],
+        pageBg:       [255, 255, 255],
+        titleBg:      [230, 240, 255],
+        titleText:    [20, 40, 80],
+        labelText:    [80, 100, 120],
+        valueText:    [20, 30, 50],
+        accentBlue:   [0, 100, 180],
+        accentGreen:  [0, 120, 60],
+        accentOrange: [180, 80, 0],
+        accentPurple: [80, 40, 160],
+        lineColor:    [200, 210, 220],
+        footerText:   [130, 145, 160],
+      };
+
+      // ── PDF helpers ───────────────────────────────────────────────────────
+      const sf = sanitizePdfText;   // shorthand
+
+      const setFont = (size, bold, color) => {
+        doc.setFontSize(size);
+        doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        if (color) doc.setTextColor(...color);
+      };
+
+      const fillWhitePage = () => {
+        doc.setFillColor(...C.pageBg);
+        doc.rect(0, 0, pageW, pageH, 'F');
+      };
+
+      const checkPage = (need = 20) => {
+        if (y + need > pageH - margin) {
+          doc.addPage();
+          fillWhitePage();
+          y = margin + 5;
+          addPageNum();
+        }
+      };
+
+      const addPageNum = () => {
+        setFont(8, false, C.footerText);
+        doc.text(sf('BESS Analyzer Pro - Relatorio Tecnico'), margin, pageH - 8);
+        doc.text('Pag. ' + doc.getNumberOfPages(), pageW - margin - 18, pageH - 8);
+        doc.setDrawColor(...C.lineColor);
+        doc.line(margin, pageH - 11, pageW - margin, pageH - 11);
+      };
+
+      const addTitle = (text, accentColor) => {
+        checkPage(16);
+        const col = accentColor || C.titleBg;
+        doc.setFillColor(...col);
+        doc.rect(margin, y - 4, contentW, 10, 'F');
+        const textCol = accentColor ? [255, 255, 255] : C.titleText;
+        setFont(11, true, textCol);
+        doc.text(sf(text), margin + 3, y + 2);
+        y += 12;
+      };
+
+      // Key-value row: label in medium grey, value in near-black bold
+      const addKV = (k, v, indent = 0) => {
+        setFont(9, false, C.labelText);
+        doc.text(sf(k) + ':', margin + 2 + indent, y);
+        setFont(9, true, C.valueText);
+        // Wrap long values
+        const vStr = sf(String(v));
+        doc.text(vStr, margin + 65 + indent, y);
+        y += 5.5;
+      };
+
+      const addSectionLabel = (text, color) => {
+        checkPage(10);
+        setFont(9, true, color || C.accentBlue);
+        doc.text(sf(text), margin, y);
+        y += 6;
+      };
+
+      const addLine = () => {
+        doc.setDrawColor(...C.lineColor);
+        doc.line(margin, y, pageW - margin, y);
+        y += 4;
+      };
+
+      const addChartImage = (canvasId, title, heightMM = 55) => {
+        checkPage(heightMM + 16);
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        try {
+          const imgData = canvas.toDataURL('image/png', 0.92);
+          // Skip blank/empty chart images (data URI shorter than ~1 kB is an empty canvas)
+          if (imgData.length < 1000) return;
+          y += 2;
+          doc.setFillColor(240, 245, 252);
+          doc.rect(margin, y - 3, contentW, 8, 'F');
+          setFont(9, true, C.accentBlue);
+          doc.text(sf(title), margin + 2, y + 2);
+          y += 9;
+          doc.addImage(imgData, 'PNG', margin, y, contentW, heightMM);
+          y += heightMM + 7;
+        } catch (e) { console.warn('[BESS] chart image skip:', canvasId, e.message); }
+      };
+
+      // ── COVER (dark background) ───────────────────────────────────────────
+      doc.setFillColor(...C.coverBg);
+      doc.rect(0, 0, pageW, pageH, 'F');
+      doc.setFillColor(...C.coverAccent);
+      doc.rect(0, 48, 6, 50, 'F');
+
+      setFont(32, true, C.coverAccent);
+      doc.text('BESS', margin + 10, 60);
+      setFont(16, false, C.coverSub);
+      doc.text('ANALYZER PRO', margin + 10, 72);
+      setFont(11, false, [100, 130, 150]);
+      doc.text('Relatorio Tecnico de Dimensionamento', margin + 10, 83);
+      setFont(10, false, [80, 110, 130]);
+      doc.text('Battery Energy Storage System', margin + 10, 90);
+
+      doc.setDrawColor(...C.coverAccent);
+      doc.setFillColor(25, 35, 55);
+      doc.roundedRect(margin, 108, contentW, 72, 3, 3, 'FD');
+      setFont(10, true, [200, 220, 240]);
+      doc.text('RESUMO DO ESTUDO', margin + 5, 120);
+
+      const d0 = rawData15[0]?.dateStr || '?';
+      const dN = rawData15[rawData15.length - 1]?.dateStr || '?';
+      const coverRows = [
+        ['Periodo',            d0 + ' a ' + dN],
+        ['Registros (15 min)', rawData15.length.toLocaleString()],
+        ['Pico Maximo',        formatNumber(ov.maxKW) + ' kW'],
+        ['Demanda Contratada', params.demandaContratada + ' kW'],
+        ['Limite Shaving',     params.limiteShaving + ' kW'],
+      ];
+      coverRows.forEach(([k, v], i) => {
+        setFont(9, false, [130, 155, 175]);
+        doc.text(sf(k) + ':', margin + 5, 129 + i * 8);
+        setFont(9, true, C.coverAccent);
+        doc.text(sf(v), margin + 60, 129 + i * 8);
+      });
+
+      setFont(8, false, [80, 100, 120]);
+      doc.text(sf('Gerado em: ' + new Date().toLocaleString('pt-BR')), margin, 192);
+      doc.text('Uso interno de engenharia. Valores estimativos.', margin, 198);
+
+      // ── PAGE 2: PARAMS + VISAO GERAL ─────────────────────────────────────
+      doc.addPage(); fillWhitePage(); y = margin + 5; addPageNum();
+
+      addTitle('1. PARAMETROS DO ESTUDO', C.accentBlue);
+      [
+        ['Demanda Contratada',  params.demandaContratada + ' kW'],
+        ['Limite Shaving',      params.limiteShaving + ' kW'],
+        ['Horario de Ponta',    params.pontaIni + ' as ' + params.pontaFim],
+        ['Tarifa Ponta',        'R$ ' + params.tarifaPonta + '/kWh'],
+        ['Tarifa Fora Ponta',   'R$ ' + params.tarifaFP + '/kWh'],
+        ['Tarifa Demanda',      'R$ ' + params.tarifaDemanda + '/kW/mes'],
+        ['DoD',                 (params.dod * 100).toFixed(0) + '%'],
+        ['SoH',                 (params.soh * 100).toFixed(0) + '%'],
+        ['Eficiencia Global',   (params.effGlobal * 100).toFixed(1) + '%'],
+        ['Cobertura Ponta',     (params.coberturaPonta * 100).toFixed(0) + '%'],
+      ].forEach(([k, v]) => { addKV(k, v); checkPage(); });
+
+      y += 4; addTitle('2. VISAO GERAL', C.accentBlue);
+      [
+        ['Registros 15 min',    rawData15.length.toLocaleString()],
+        ['Base Horaria',        rawDataHour.length.toLocaleString()],
+        ['Dias Analisados',     String(ov.nDias)],
+        ['Pico Maximo',         formatNumber(ov.maxKW) + ' kW'],
+        ['Demanda Media',       formatNumber(ov.avgKW) + ' kW'],
+        ['Fator de Carga',      (ov.fcarga * 100).toFixed(1) + '%'],
+        ['Energia Total',       (ov.totalKWH / 1000).toFixed(1) + ' MWh'],
+        ['Energia Ponta',       (ov.pontaKWH / 1000).toFixed(1) + ' MWh (' + (ov.pontaKWH / ov.totalKWH * 100).toFixed(1) + '%)'],
+        ['Energia Fora Ponta',  (ov.fpKWH / 1000).toFixed(1) + ' MWh'],
+        ['Custo Energia Est.',  formatCurrency(ov.pontaKWHCost + ov.fpKWHCost)],
+      ].forEach(([k, v]) => { addKV(k, v); checkPage(); });
+
+      // ── CURVA DE CARGA ────────────────────────────────────────────────────
+      doc.addPage(); fillWhitePage(); y = margin + 5; addPageNum();
+      addTitle('3. CURVA DE CARGA', C.accentBlue);
+      addChartImage('chart-curva-anual',  'Curva Anual de Demanda (kW)', 52);
+      addChartImage('chart-curva-diaria', 'Perfil Medio por Hora do Dia', 50);
+      checkPage(60);
+      addChartImage('chart-ldc',          'Curva de Duracao de Carga (LDC)', 50);
+      addChartImage('chart-histograma',   'Histograma de Carga', 50);
+
+      // Mapa de calor via canvas 2D
+      (() => {
+        buildHeatmapCanvas(params);
+        const hmCanvas = document.getElementById('heatmap-canvas-pdf');
+        if (hmCanvas && hmCanvas.width > 0) {
+          try {
+            const hmData = hmCanvas.toDataURL('image/png', 0.95);
+            if (hmData.length > 1000) {
+              // Calcula altura proporcional ao aspect ratio do canvas
+              const aspectRatio = hmCanvas.height / hmCanvas.width;
+              const hmHeightMM  = Math.round(contentW * aspectRatio);
+              checkPage(hmHeightMM + 16);
+              y += 2;
+              doc.setFillColor(240, 245, 252);
+              doc.rect(margin, y - 3, contentW, 8, 'F');
+              setFont(9, true, C.accentBlue);
+              doc.text(sf('Mapa de Calor — Hora x Dia da Semana (kW medio)'), margin + 2, y + 2);
+              y += 9;
+              doc.addImage(hmData, 'PNG', margin, y, contentW, hmHeightMM);
+              y += hmHeightMM + 7;
+            }
+          } catch(hmErr) { console.warn('[BESS] heatmap PDF skip:', hmErr.message); }
+        }
+      })();
+
+      // ── PEAK SHAVING ──────────────────────────────────────────────────────
+      doc.addPage(); fillWhitePage(); y = margin + 5; addPageNum();
+      addTitle('4. PEAK SHAVING - BASE 15 min', C.accentOrange);
+      [
+        ['Limite de Shaving',       formatNumber(ps.limite)         + ' kW'],
+        ['Intervalos Acima Limite', ps.freq.toLocaleString()        + ' (' + ps.pctFreq.toFixed(1) + '%)'],
+        ['Energia Total Excedente', formatNumber(ps.energiaShaving) + ' kWh'],
+        ['Pico Maximo Medido',      formatNumber(ps.maxPico)        + ' kW'],
+        ['PCS Necessario',          formatNumber(ps.pcsPotencia)    + ' kW'],
+        ['Pior Dia (E exc.)',        formatNumber(ps.piorDiaEnergy) + ' kWh - ' + (ps.pioresDias[0]?.dateStr || '')],
+        ['Dias com Excedente',      String(ps.nDiasComExcedente)],
+      ].forEach(([k, v]) => { addKV(k, v); });
+      addChartImage('chart-ps-linha',     'Demanda 15 min vs Limite de Shaving', 54);
+      addChartImage('chart-ps-excedente', 'Excedentes de Demanda', 50);
+
+      // ── LOAD SHIFTING ─────────────────────────────────────────────────────
+      doc.addPage(); fillWhitePage(); y = margin + 5; addPageNum();
+      addTitle('5. LOAD SHIFTING - BASE HORARIA', C.accentGreen);
+      [
+        ['Energia Media/Dia Ponta', formatNumber(ls.avgDaily)  + ' kWh'],
+        ['Energia Pior Dia Ponta',  formatNumber(ls.maxDaily)  + ' kWh'],
+        ['Energia Min/Dia Ponta',   formatNumber(ls.minDaily)  + ' kWh'],
+        ['Desvio Padrao',           formatNumber(ls.stdDev)    + ' kWh'],
+        ['Total Ponta (periodo)',   (ls.totalPontaKWH / 1000).toFixed(1) + ' MWh'],
+      ].forEach(([k, v]) => { addKV(k, v); });
+      addChartImage('chart-ls-diario', 'Energia Diaria na Ponta (kWh/dia)', 52);
+      addChartImage('chart-ls-perfil', 'Perfil Horario Ponta vs Fora Ponta', 50);
+
+      // ── DIMENSIONAMENTO BESS ──────────────────────────────────────────────
+      doc.addPage(); fillWhitePage(); y = margin + 5; addPageNum();
+      addTitle('6. DIMENSIONAMENTO BESS', C.accentPurple);
+
+      addSectionLabel('6.1 Arbitragem (Load Shifting)', C.accentBlue);
+      [
+        ['Capacidade bat. (medio)',    formatNumber(b.arbitragem.eBat_media) + ' kWh'],
+        ['Capacidade bat. (pior)',     formatNumber(b.arbitragem.eBat_pior)  + ' kWh'],
+        ['Potencia PCS estimada',      formatNumber(b.arbitragem.pcs)        + ' kW'],
+        params.capex ? ['CAPEX estimado',  formatCurrency(b.arbitragem.capex_pior)] : null,
+        ['Economia anual est.',        formatCurrency(b.arbitragem.economia_anual)],
+      ].filter(Boolean).forEach(([k, v]) => { addKV(k, v, 5); checkPage(); });
+
+      y += 3;
+      addSectionLabel('6.2 Peak Shaving', C.accentOrange);
+      [
+        ['Capacidade bat. (pior dia)', formatNumber(b.peakShaving.eBat_pior)  + ' kWh'],
+        ['Potencia PCS minima',        formatNumber(b.peakShaving.pcs)        + ' kW'],
+        params.capex ? ['CAPEX estimado', formatCurrency(b.peakShaving.capex_pior)] : null,
+        ['Economia anual est.',        formatCurrency(b.peakShaving.economia_anual)],
+      ].filter(Boolean).forEach(([k, v]) => { addKV(k, v, 5); checkPage(); });
+
+      y += 3;
+      addSectionLabel('6.3 Hibrido - Ciclo Diario Real - RECOMENDADO', C.accentGreen);
+      const hibDet = b.hibrido.piorDiaDetalhe;
+      [
+        ['Energia util pior dia',  formatNumber(b.hibrido.energiaUtil) + ' kWh'],
+        ['Pior dia identificado',  String(b.hibrido.piorDia || '-')],
+        hibDet ? ['Composicao: Ponta + Shaving',
+                  formatNumber(hibDet.energiaPonta, 1) + ' + ' +
+                  formatNumber(hibDet.energiaShaving, 1) + ' kWh'] : null,
+        ['Capacidade bateria',     formatNumber(b.hibrido.eBat) + ' kWh'],
+        ['Potencia PCS',           formatNumber(b.hibrido.pcs)  + ' kW'],
+        params.capex ? ['CAPEX estimado', formatCurrency(b.hibrido.capex)] : null,
+        ['Economia anual est.',    formatCurrency(b.hibrido.economia_anual)],
+        params.capex && b.hibrido.economia_anual > 0
+          ? ['Payback simples', (b.hibrido.capex / b.hibrido.economia_anual).toFixed(1) + ' anos'] : null,
+      ].filter(Boolean).forEach(([k, v]) => { addKV(k, v, 5); checkPage(); });
+
+      y += 3;
+      addSectionLabel('6.4 Conservador Extremo (soma piores casos)', C.accentPurple);
+      [
+        ['Capacidade bateria', formatNumber(b.hibridoConservador.eBat) + ' kWh'],
+        ['Potencia PCS',       formatNumber(b.hibridoConservador.pcs)  + ' kW'],
+        params.capex ? ['CAPEX estimado', formatCurrency(b.hibridoConservador.capex)] : null,
+      ].filter(Boolean).forEach(([k, v]) => { addKV(k, v, 5); checkPage(); });
+
+      // Formula box (ASCII-safe)
+      y += 4;
+      doc.setFillColor(245, 248, 252);
+      doc.roundedRect(margin, y, contentW, 18, 2, 2, 'F');
+      setFont(8, false, C.labelText);
+      doc.text('Formula: E_bat = E_util / (DoD x SoH x eficiencia_global)', margin + 3, y + 6);
+      doc.text('Hibrido Real: max_dia(E_ponta x cobertura + E_shaving) - 1 ciclo/dia', margin + 3, y + 12);
+      y += 22;
+
+      addChartImage('chart-bess-comp', 'Comparativo de Dimensionamentos (kWh)', 58);
+      addChartImage('chart-cenarios',  'Comparativo de Cenarios', 58);
+
+      // ── RODAPE ────────────────────────────────────────────────────────────
+      checkPage(20);
+      addLine();
+      setFont(8, false, C.footerText);
+      doc.text(
+        'PCS = maior excedente pontual base 15 min. CAPEX real depende de fornecedor, tecnologia, PCS, BMS e instalacao.',
+        margin, y
+      );
+
+      addPageNum();
+      doc.save('relatorio_bess_' + new Date().toISOString().slice(0, 10) + '.pdf');
+      hideLoading();
+    } catch (e) {
+      hideLoading();
+      alert('Erro ao gerar PDF: ' + e.message + '\n' + e.stack);
+    }
+  }, 400);
+}
+// ============================================================
+// SHAVING LIMIT VALIDATION
+// ============================================================
+// Track previous demanda to detect when user changed demanda but kept limit synced
+let _lastDemandaSynced = 200;
+
+function syncShavingFromDemanda() {
+  const dem = parseFloat(document.getElementById('p-demanda-contratada').value) || 0;
+  const lim = parseFloat(document.getElementById('p-limite-shaving').value) || 0;
+  // Auto-sync limit if it was equal to previous demanda value (user hadn't diverged it)
+  if (lim === _lastDemandaSynced || lim === 0) {
+    document.getElementById('p-limite-shaving').value = dem;
+  }
+  _lastDemandaSynced = dem;
+  validateShavingLimit();
+}
+
+function validateShavingLimit() {
+  const dem = parseFloat(document.getElementById('p-demanda-contratada').value) || 0;
+  const lim = parseFloat(document.getElementById('p-limite-shaving').value) || 0;
+  const alertEl = document.getElementById('shaving-alert');
+  if (!alertEl) return;
+  
+  if (lim === 0 || dem === 0) { alertEl.style.display = 'none'; return; }
+  
+  if (lim < dem) {
+    alertEl.style.display = 'block';
+    alertEl.innerHTML = `<div class="alert alert-error">⚠️ <strong>ATENÇÃO:</strong> O limite de shaving (${lim} kW) está <strong>abaixo</strong> da demanda contratada (${dem} kW). O BESS precisará atuar mesmo em momentos sem ultrapassagem, podendo <strong>superdimensionar o sistema</strong>.</div>`;
+  } else if (lim > dem) {
+    alertEl.style.display = 'block';
+    alertEl.innerHTML = `<div class="alert alert-warn">⚠️ <strong>AVISO:</strong> O limite de shaving (${lim} kW) está <strong>acima</strong> da demanda contratada (${dem} kW). O BESS <strong>não eliminará ultrapassagens</strong> existentes — apenas cortará picos acima de ${lim} kW.</div>`;
+  } else {
+    alertEl.style.display = 'block';
+    alertEl.innerHTML = `<div class="alert alert-ok">✅ Limite de shaving igual à demanda contratada (${dem} kW). Configuração padrão recomendada.</div>`;
+  }
+}
+
+// ============================================================
+// SAVE / LOAD ANALYSIS — localStorage
+// ============================================================
+const STORAGE_KEY = 'bess_analyzer_studies';
+
+function getSavedStudies() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+  catch(e) { return {}; }
+}
+
+function showSaveModal() {
+  if (rawData15.length === 0) { alert('Importe dados antes de salvar.'); return; }
+  const modal = document.getElementById('modal-save');
+  modal.style.display = 'flex';
+  document.getElementById('save-study-name').value = '';
+  document.getElementById('save-study-notes').value = '';
+  setTimeout(() => document.getElementById('save-study-name').focus(), 100);
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+// ============================================================
+// DOWNLOAD HELPER — robust cross-browser file download
+// ============================================================
+function _triggerDownload(blob, filename) {
+  if (!blob || blob.size === 0) {
+    alert('Erro: arquivo gerado esta vazio.');
+    return false;
+  }
+  // Use setTimeout to ensure any overlay/modal is fully removed from layout
+  // before the synthetic click fires — avoids browsers swallowing the event
+  setTimeout(() => {
+    const url  = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href          = url;
+    link.download      = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }, 50);
+  return true;
+}
+
+function _nowStamp() {
+  const d  = new Date();
+  const yy = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${yy}-${mo}-${dd}_${hh}-${mm}`;
+}
+
+// ============================================================
+// CONFIRM SAVE — persist to localStorage
+// ============================================================
+function confirmSave() {
+  const name = document.getElementById('save-study-name').value.trim();
+  if (!name) { alert('Informe um nome para o estudo.'); return; }
+
+  if (rawData15.length === 0) {
+    alert('Nenhum dado carregado para salvar.');
+    return;
+  }
+
+  closeModal('modal-save');
+  showLoading('Serializando dados...');
+
+  // Use setTimeout(0) to let the loading overlay paint before the heavy JSON.stringify
+  setTimeout(() => {
+    try {
+      console.log('[BESS] confirmSave: serializando', rawData15.length, 'registros...');
+
+      const compact15 = rawData15.map(d => [d.dt.getTime(), d.kw]);
+      const studies   = getSavedStudies();
+      const newId     = 'study_' + Date.now();
+      const existing  = Object.entries(studies).find(([, v]) => v.name === name);
+      const useId     = existing ? existing[0] : newId;
+
+      const entry = {
+        id:        useId,
+        name,
+        notes:     document.getElementById('save-study-notes').value,
+        createdAt: existing ? studies[existing[0]].createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        params:    getParams_serializable(),
+        analysisResults: serializeResults(analysisResults),
+        rawData15_compact: compact15,
+        meta: {
+          count:     rawData15.length,
+          dateFirst: rawData15[0]?.dateStr || '',
+          dateLast:  rawData15[rawData15.length - 1]?.dateStr || '',
+        },
+      };
+
+      studies[useId] = entry;
+
+      // Estimate size before writing — localStorage is typically 5 MB
+      const serialized = JSON.stringify(studies);
+      const sizeKB = Math.round(serialized.length / 1024);
+      console.log('[BESS] confirmSave: tamanho =', sizeKB, 'KB');
+
+      if (sizeKB > 4500) {
+        hideLoading();
+        const ok = confirm(
+          'Aviso: este estudo tem ' + sizeKB + ' KB.\n' +
+          'Pode exceder o limite do navegador (5 MB).\n\n' +
+          'Recomendado: use "Exportar JSON" para salvar como arquivo.\n\n' +
+          'Tentar salvar mesmo assim?'
+        );
+        if (!ok) return;
+        showLoading('Salvando (tamanho grande)...');
+      }
+
+      localStorage.setItem(STORAGE_KEY, serialized);
+      hideLoading();
+      document.getElementById('status-data').textContent = name;
+      console.log('[BESS] confirmSave: OK —', name, sizeKB, 'KB');
+      alert('Analise "' + name + '" salva!\n' + rawData15.length.toLocaleString() + ' registros | ' + sizeKB + ' KB');
+
+    } catch (e) {
+      hideLoading();
+      console.error('[BESS] confirmSave erro:', e);
+      if (e.name === 'QuotaExceededError') {
+        alert(
+          'localStorage cheio!\n\n' +
+          'O dataset e grande demais para salvar no navegador.\n' +
+          'Use "Exportar JSON" para salvar o arquivo localmente,\n' +
+          'ou exclua estudos antigos em "Carregar".'
+        );
+      } else {
+        alert('Erro ao salvar: ' + e.message);
+      }
+    }
+  }, 0);
+}
+
+// ============================================================
+// JSON EXPORT — download file to disk
+// ============================================================
+function exportAnalysisJSON() {
+  if (rawData15.length === 0) {
+    alert('Nenhum dado carregado. Importe um arquivo primeiro.');
+    return;
+  }
+
+  showLoading('Preparando arquivo JSON...');
+
+  setTimeout(() => {
+    try {
+      const compact15 = rawData15.map(d => [d.dt.getTime(), d.kw]);
+
+      const payload = {
+        version:    '2.7',
+        exportedAt: new Date().toISOString(),
+        params:     getParams_serializable(),
+        rawData15_compact: compact15,
+        analysisResults:   serializeResults(analysisResults),
+        meta: {
+          count:     rawData15.length,
+          dateFirst: rawData15[0]?.dateStr || '',
+          dateLast:  rawData15[rawData15.length - 1]?.dateStr || '',
+        },
+      };
+
+      console.log('[BESS] exportAnalysisJSON: payload pronto,', compact15.length, 'registros');
+
+      if (!payload.rawData15_compact || payload.rawData15_compact.length === 0) {
+        throw new Error('Dados vazios — nenhum registro para exportar.');
+      }
+
+      updateLoadingMsg('Gerando arquivo...');
+      const json = JSON.stringify(payload, null, 2);
+      console.log('[BESS] exportAnalysisJSON: JSON gerado,', json.length, 'chars');
+      updateLoadingMsg('Iniciando download...');
+
+      const blob     = new Blob([json], { type: 'application/json' });
+      const filename = 'analise_bess_' + _nowStamp() + '.json';
+
+      // hideLoading BEFORE _triggerDownload so overlay is gone before link.click()
+      // _triggerDownload internally uses setTimeout(50ms) for the actual click
+      hideLoading();
+
+      const ok = _triggerDownload(blob, filename);
+      if (ok) {
+        console.log('[BESS] exportAnalysisJSON: download disparado —', filename);
+        // Brief status update without blocking
+        const chip = document.getElementById('status-data');
+        const prev = chip.textContent;
+        chip.textContent = 'JSON exportado';
+        chip.className   = 'status-chip ok';
+        setTimeout(() => { chip.textContent = prev; }, 3000);
+      }
+    } catch (e) {
+      hideLoading();
+      console.error('[BESS] exportAnalysisJSON erro:', e);
+      alert('Erro ao exportar JSON: ' + e.message);
+    }
+  }, 0);
+}
+
+// ============================================================
+// JSON IMPORT — load from file
+// ============================================================
+function importAnalysisJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = ''; // allow re-selecting same file
+
+  console.log('[BESS] importAnalysisJSON: lendo', file.name, '(' + file.size + ' bytes)');
+
+  const reader = new FileReader();
+  reader.onerror = () => { alert('Erro ao ler o arquivo.'); };
+  reader.onload  = (e) => {
+    let payload;
+    try {
+      payload = JSON.parse(e.target.result);
+    } catch (parseErr) {
+      alert('Arquivo JSON invalido: ' + parseErr.message);
+      return;
+    }
+
+    if (!payload.rawData15_compact || !Array.isArray(payload.rawData15_compact)) {
+      alert('Arquivo invalido: campo rawData15_compact ausente ou incorreto.');
+      return;
+    }
+    if (payload.rawData15_compact.length === 0) {
+      alert('Arquivo invalido: nenhum registro encontrado.');
+      return;
+    }
+
+    showLoading('Importando analise JSON...');
+    updateLoadingMsg('Reconstruindo ' + payload.rawData15_compact.length.toLocaleString() + ' registros...');
+
+    setTimeout(() => {
+      try {
+        rawData15 = payload.rawData15_compact.map(([ts, kw]) => {
+          const dt = new Date(ts);
+          return {
+            dt, kw, kwh: kw * 0.25,
+            dateStr:   formatDate(dt),
+            timeStr:   formatTime(dt),
+            hour:      dt.getHours(),
+            minute:    dt.getMinutes(),
+            dow:       dt.getDay(),
+            monthNum:  dt.getMonth(),
+            monthYear: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`,
+          };
+        });
+
+        updateLoadingMsg('Construindo base horaria...');
+        buildHourlyBase();
+
+        if (payload.params) restoreParams(payload.params);
+        analysisResults = payload.analysisResults || {};
+
+        document.getElementById('status-data').textContent = file.name;
+        document.getElementById('status-data').className   = 'status-chip ok';
+        document.getElementById('status-records').textContent = rawData15.length.toLocaleString() + ' reg.';
+
+        const kwV = rawData15.map(d => d.kw);
+        updateImportStatus(
+          file.name, rawData15.length, [], 15, '(JSON)', '(JSON)',
+          Math.min(...kwV), kwV.reduce((a, b) => a + b, 0) / kwV.length, Math.max(...kwV),
+          null, null, null
+        );
+        renderPreview();
+        hideLoading();
+
+        console.log('[BESS] importAnalysisJSON: OK —', rawData15.length, 'registros,', rawDataHour.length, 'horarios');
+        showAlerts([{
+          type: 'ok',
+          msg:  rawData15.length.toLocaleString() + ' registros importados do JSON. ' +
+                'Base 15min: ' + rawData15.length.toLocaleString() + ' | ' +
+                'Base horaria: ' + rawDataHour.length.toLocaleString() + '. ' +
+                'A analise sera recalculada automaticamente.',
+        }]);
+
+        // Recalcula automaticamente para garantir que todas as abas, KPIs e graficos
+        // sejam reconstruidos com a versao atual da logica do dashboard.
+        setTimeout(() => {
+          try {
+            runAllAnalysis();
+          } catch (autoErr) {
+            console.warn('[BESS] recalculo automatico apos JSON falhou:', autoErr);
+            alert('JSON importado, mas o recalculo automatico falhou. Clique em "Executar Analise Completa".');
+          }
+        }, 100);
+
+      } catch (err) {
+        hideLoading();
+        console.error('[BESS] importAnalysisJSON erro:', err);
+        alert('Erro ao processar JSON: ' + err.message);
+      }
+    }, 0);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ============================================================
+// SHOW / LOAD MODAL helpers (unchanged logic, cleaned up)
+// ============================================================
+function getParams_serializable() {
+  const p = getParams();
+  return { ...p, feriados: [...p.feriados] };
+}
+
+function serializeResults(res) {
+  if (!res || !res.overview) return {};
+  try {
+    return JSON.parse(JSON.stringify(res, (k, v) => {
+      // Strip large raw arrays that would bloat localStorage/JSON
+      if (['active15', 'active1h', 'timelineData', 'excedentes',
+           'energiaPorDia', 'energiaPontaPorDia'].includes(k)) return undefined;
+      if (v instanceof Date) return v.toISOString();
+      return v;
+    }));
+  } catch (e) {
+    console.warn('[BESS] serializeResults:', e.message);
+    return {};
+  }
+}
+
+function showLoadModal() {
+  const studies = getSavedStudies();
+  const list    = document.getElementById('saved-list');
+  const entries = Object.values(studies).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  if (!entries.length) {
+    list.innerHTML = '<div class="no-data-msg" style="padding:24px">Nenhuma analise salva encontrada.</div>';
+  } else {
+    list.innerHTML = entries.map(s => `
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text)">${s.name}</div>
+            ${s.notes ? `<div style="font-size:11px;color:var(--text3);margin-top:3px">${s.notes}</div>` : ''}
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:5px">
+              ${(s.meta?.count || 0).toLocaleString()} reg.
+              | ${s.meta?.dateFirst || '?'} &rarr; ${s.meta?.dateLast || '?'}<br>
+              Salvo: ${new Date(s.updatedAt).toLocaleString('pt-BR')}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-direction:column">
+            <button class="btn btn-primary btn-sm" onclick="loadStudy('${s.id}')">Carregar</button>
+            <button class="btn btn-ghost btn-sm"   onclick="deleteStudy('${s.id}')">Excluir</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('modal-load').style.display = 'flex';
+}
+
+function loadStudy(id) {
+  const studies = getSavedStudies();
+  const study   = studies[id];
+  if (!study) { alert('Estudo nao encontrado.'); return; }
+
+  closeModal('modal-load');
+  showLoading('Carregando analise "' + study.name + '"...');
+
+  setTimeout(() => {
+    try {
+      if (study.rawData15_compact && study.rawData15_compact.length) {
+        updateLoadingMsg('Reconstruindo ' + study.rawData15_compact.length.toLocaleString() + ' registros...');
+        rawData15 = study.rawData15_compact.map(([ts, kw]) => {
+          const dt = new Date(ts);
+          return {
+            dt, kw, kwh: kw * 0.25,
+            dateStr:   formatDate(dt),
+            timeStr:   formatTime(dt),
+            hour:      dt.getHours(),
+            minute:    dt.getMinutes(),
+            dow:       dt.getDay(),
+            monthNum:  dt.getMonth(),
+            monthYear: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`,
+          };
+        });
+        buildHourlyBase();
+      }
+
+      if (study.params) restoreParams(study.params);
+      analysisResults = study.analysisResults || {};
+
+      document.getElementById('status-data').textContent = study.name;
+      document.getElementById('status-data').className   = 'status-chip ok';
+      document.getElementById('status-records').textContent = rawData15.length.toLocaleString() + ' reg.';
+
+      if (rawData15.length) {
+        const kwV = rawData15.map(d => d.kw);
+        updateImportStatus(
+          study.name, rawData15.length, [], 15, '(salvo)', '(salvo)',
+          Math.min(...kwV), kwV.reduce((a, b) => a + b, 0) / kwV.length, Math.max(...kwV),
+          null, null, null
+        );
+        renderPreview();
+      }
+
+      hideLoading();
+      if (rawData15.length > 0) setTimeout(() => runAllAnalysis(), 100);
+
+    } catch (e) {
+      hideLoading();
+      console.error('[BESS] loadStudy erro:', e);
+      alert('Erro ao carregar: ' + e.message);
+    }
+  }, 0);
+}
+
+function deleteStudy(id) {
+  const studies = getSavedStudies();
+  const name    = studies[id]?.name || id;
+  if (!confirm('Excluir analise "' + name + '"?')) return;
+  delete studies[id];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(studies));
+  showLoadModal();
+}
+
+function restoreParams(p) {
+  const s = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  const c = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+  s('p-demanda-contratada', p.demandaContratada);
+  s('p-limite-shaving',     p.limiteShaving);
+  s('p-tarifa-ponta',       p.tarifaPonta);
+  s('p-tarifa-fp',          p.tarifaFP);
+  s('p-tarifa-demanda',     p.tarifaDemanda);
+  s('p-tarifa-ultra',       p.tarifaUltra);
+  s('p-ponta-ini',          p.pontaIni);
+  s('p-ponta-fim',          p.pontaFim);
+  c('p-excluir-sabados',    p.excluirSabados);
+  c('p-excluir-domingos',   p.excluirDomingos);
+  c('p-excluir-feriados',   p.excluirFeriados);
+  s('p-dod',           (p.dod          * 100).toFixed(0));
+  s('p-soh',           (p.soh          * 100).toFixed(0));
+  s('p-eff-carga',     (p.effCarga     * 100).toFixed(1));
+  s('p-eff-descarga',  (p.effDescarga  * 100).toFixed(1));
+  s('p-eff-global',    (p.effGlobal    * 100).toFixed(1));
+  s('p-cobertura-ponta',(p.coberturaPonta * 100).toFixed(0));
+  c('p-backup-ativo', p.backupAtivo);
+  s('p-backup-kw', p.backupKW || 0);
+  s('p-backup-horas', p.backupHoras || 0);
+  s('p-backup-margem', p.backupMargem !== undefined ? (p.backupMargem * 100).toFixed(0) : 10);
+  c('p-sim-op-ativa', p.simOpAtiva !== undefined ? p.simOpAtiva : true);
+  c('p-carga-rede-ativa', p.cargaRedeAtiva !== undefined ? p.cargaRedeAtiva : true);
+  c('p-carga-fv-ativa', p.cargaFVAtiva !== undefined ? p.cargaFVAtiva : true);
+  c('p-fv-estimado-ativo', p.fvEstimadoAtivo || false);
+  s('p-fv-kwp', p.fvKwp || 0);
+  s('p-fv-hsp', p.fvHSP || 5);
+  s('p-fv-eff', p.fvEff !== undefined ? (p.fvEff * 100).toFixed(0) : 80);
+  s('p-fv-ini', p.fvIni || '06:00');
+  s('p-fv-fim', p.fvFim || '18:00');
+  s('p-fv-perfil', p.fvPerfil || 'senoidal');
+  c('p-reservar-backup', p.reservarBackup || false);
+  s('p-soc-inicial', p.socInicial !== undefined ? (p.socInicial * 100).toFixed(0) : 100);
+  s('p-soc-min', p.socMin !== undefined ? (p.socMin * 100).toFixed(0) : 10);
+  s('p-soc-max', p.socMax !== undefined ? (p.socMax * 100).toFixed(0) : 100);
+  s('p-soc-alvo', p.socAlvo !== undefined ? (p.socAlvo * 100).toFixed(0) : 95);
+  s('p-pcs-carga-max', p.pcsCargaMax || 0);
+  s('p-pcs-descarga-max', p.pcsDescargaMax || 0);
+  s('p-carga-rede-ini', p.cargaRedeIni || '00:00');
+  s('p-carga-rede-fim', p.cargaRedeFim || '17:30');
+  s('p-capex', p.capex);
+  s('p-opex',  p.opex > 0 ? (p.opex * 100).toFixed(1) : 0);
+  if (Array.isArray(p.feriados) && p.feriados.length) {
+    document.getElementById('p-feriados').value = p.feriados
+      .map(d => { const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y}`; })
+      .join('\n');
+  }
+  validateShavingLimit();
+}
+
+
+// ============================================================
+// LOADING
+// ============================================================
+function showLoading(msg) {
+  document.getElementById('loading-msg').textContent = msg || 'Processando...';
+  document.getElementById('loading-overlay').classList.add('show');
+}
+function updateLoadingMsg(msg) { document.getElementById('loading-msg').textContent = msg; }
+function hideLoading() { document.getElementById('loading-overlay').classList.remove('show'); }
+
+</script>
+
+<!-- LOGIN OVERLAY -->
+<div id="login-overlay" style="position:fixed;inset:0;background:#f3f2ef;display:flex;align-items:center;justify-content:center;z-index:9999;">
+  <div style="background:white;padding:40px;border-radius:14px;width:350px;box-shadow:0 10px 30px rgba(0,0,0,0.1);text-align:center;font-family:Arial;">
+    <div style="width:40px;height:40px;background:#0f2d13;border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;color:#ffd54f;font-size:20px;">⚡</div>
+    <h2 style="margin:0 0 5px;">Bem-vindo</h2>
+    <div style="font-size:13px;color:#666;margin-bottom:25px;">Acesse a Plataforma BESS Analyzer Pro</div>
+    <input id="login-email" type="email" placeholder="seu@email.com" style="width:100%;padding:12px;margin-top:10px;border:1px solid #ddd;border-radius:6px;box-sizing:border-box;">
+    <input id="login-senha" type="password" placeholder="••••••••" style="width:100%;padding:12px;margin-top:10px;border:1px solid #ddd;border-radius:6px;box-sizing:border-box;">
+    <button type="button" onclick="fazerLogin()" style="width:100%;padding:12px;margin-top:20px;background:#0f2d13;color:white;border:none;border-radius:6px;cursor:pointer;font-size:15px;">Entrar</button>
+    <p id="login-status" style="margin-top:15px;font-size:13px;color:red;"></p>
+  </div>
+</div>
+
+<!-- SUPABASE SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  const sb = window.supabase.createClient(
+    'https://znwjeobmlkssyauedaib.supabase.co',
+    'sb_publishable_oEBhE-RFkSkyTOVaIuObOQ_kv9dehuC'
+  );
+  window.supabaseClient = sb;
+
+  // Verifica sessão ativa ao carregar
+  window.addEventListener('DOMContentLoaded', async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      mostrarDashboard(session.user.email);
+    }
+  });
+
+  window.fazerLogin = async function() {
+    const email = document.getElementById('login-email').value.trim();
+    const senha = document.getElementById('login-senha').value;
+    const status = document.getElementById('login-status');
+    status.textContent = 'Entrando...';
+
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+    if (error || !data.session) {
+      status.textContent = 'Email ou senha inválidos.';
+      return;
+    }
+
+    // Verifica ativo e expiração na tabela Usuarios
+    const { data: userData } = await sb
+      .from('Usuarios')
+      .select('ativo, expira_em')
+      .eq('email', email)
+      .single();
+
+    if (!userData || !userData.ativo) {
+      await sb.auth.signOut();
+      status.textContent = 'Acesso negado. Entre em contato com a Photons Energia.';
+      return;
+    }
+
+    if (userData.expira_em && new Date(userData.expira_em) < new Date()) {
+      await sb.auth.signOut();
+      status.textContent = 'Seu acesso expirou. Entre em contato com a Photons Energia.';
+      return;
+    }
+
+    mostrarDashboard(email);
+  };
+
+  window.mostrarDashboard = function(email) {
+    document.getElementById('login-overlay').style.display = 'none';
+    const userInfo = document.getElementById('topbar-user');
+    if (userInfo) {
+      userInfo.innerHTML = `<span style="font-size:13px;color:#ccc;">${email}</span>
+        <button onclick="fazerLogout()" style="margin-left:10px;padding:4px 10px;background:#c0392b;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;">Sair</button>`;
+    }
+  };
+
+  window.fazerLogout = async function() {
+    await window.supabaseClient.auth.signOut();
+    location.reload();
+  };
+})();
+</script>
+</body>
+</html>
